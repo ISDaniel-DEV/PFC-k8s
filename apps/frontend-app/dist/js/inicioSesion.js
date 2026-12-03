@@ -1,86 +1,47 @@
-let boton = document.getElementById('login');
+const loginButton = document.getElementById('login');
+const loginEmail = document.getElementById('email');
+const loginPassword = document.getElementById('password');
+const loginError = document.getElementById('error');
 
-let email = document.getElementById('email');
-let password = document.getElementById('password');
+function showLoginError(message) {
+    loginError.textContent = message;
+    loginError.style.display = 'block';
+}
 
-//Crea un json en el servidor con el id del usuario logeado
-//para almacenar quienes le siguen
-
-let parseado;
-
-document.addEventListener('keydown', function(event) {
-    if (event.key === 'Enter') {
-      console.log('Enter was pressed!');
-      boton.click();
-    }
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') loginButton.click();
 });
 
-boton.addEventListener('click', function () {
-    console.log(email.value);
-    console.log(password.value);
+loginButton.addEventListener('click', async () => {
+    if (loginButton.disabled) return;
+    loginButton.disabled = true;
+    try {
+        const email = loginEmail.value.trim();
+        const response = await fetch(appUrls.node('sesion'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password: loginPassword.value })
+        });
+        if (response.status === 401) return showLoginError('Correo o contraseña incorrectos');
+        if (response.status === 400) return showLoginError('Introduce tu correo y contraseña');
+        if (!response.ok) return showLoginError('No se pudo iniciar sesión');
 
-    let url1 = "/api/UsuarioEmail?dato=" + email.value + "";
-    fetch(url1, {
-        method: "GET",
-        headers: {
-            "Content-Type": "application/json"
-        }
-    })
-        .then(response => response.text())
-        .then(data => {
-            console.log(data)
-            if (!(data === "")) {
-                parseado = JSON.parse(data);
-                console.log(parseado);
-            }
+        const user = await response.json();
 
-
-            if (data == "") {
-                console.log(data);
-                let error = document.getElementById('error');
-                error.style.display = "block";
-                error.textContent = "Email no registrado";
-            } else if (!(parseado.password == password.value)) {
-                console.log(data);
-                console.log(parseado.password);
-                console.log(typeof data);
-
-                let error = document.getElementById('error');
-                error.style.display = "block";
-                error.textContent = "Contraseña incorrecta";
-            } else {
-                console.log(data);
-                let error = document.getElementById('error');
-                error.textContent = "";
-                error.style.display = "none";
-
-                let url1 = "/api/UsuarioEmail?dato=" + email.value + "";
-
-                console.log("funciono");
-                localStorage.setItem("idLogeado", parseado.id);
-                localStorage.setItem("emailLogeado", email.value);
-                localStorage.setItem("nombreLogeado", parseado.nombre);
-                localStorage.setItem("npubliacionesLogeado", parseado.npublicaciones);
-                localStorage.setItem("foto_perfilLogeado", parseado.foto_perfil);
-                localStorage.setItem("foto_bannerLogeado", parseado.foto_banner);
-                localStorage.setItem("logeado", true);
-                console.log(localStorage.getItem("id"), localStorage.getItem("email"), localStorage.getItem("nombre"), localStorage.getItem("apellido"), localStorage.getItem("password"), localStorage.getItem("npubliaciones"));
-
-                if (parseado.primera_vez == 1) {
-
-                    setTimeout(() => {
-                        window.location.href = "./finPerfil";
-                    }, 2000);
-                } else {
-                    
-                    let link = "./index";
-                    window.location.href = link;
-                    
-                }
-
-            }
-        })
-})
-
-
-
+        localStorage.setItem('idLogeado', user.id);
+        localStorage.setItem('emailLogeado', email);
+        localStorage.setItem('nombreLogeado', user.nombre);
+        localStorage.setItem('npubliacionesLogeado', user.npublicaciones);
+        localStorage.setItem('foto_perfilLogeado', user.foto_perfil);
+        localStorage.setItem('foto_bannerLogeado', user.foto_banner);
+        localStorage.setItem('logeado', true);
+        const returnPath = accountReturnPath();
+        window.location.href = user.primera_vez
+            ? './finPerfil.html?' + new URLSearchParams({ volver: returnPath })
+            : returnPath;
+    } catch (error) {
+        showLoginError('No se pudo conectar con el servidor');
+    } finally {
+        loginButton.disabled = false;
+    }
+});

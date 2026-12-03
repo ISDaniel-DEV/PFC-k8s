@@ -7,12 +7,11 @@
 }
 body{
     display: flex;
-    flex-direction: row;
+    flex-direction: column;
     background: linear-gradient(-45deg, #8980db, #41c0ff);
     background-size: 400% 400%;
     animation: gradient 20s ease infinite;
-    height: 100vh;
-    justify-content: center;
+    min-height: 100vh;
     align-items: center;
     margin: 0;
 
@@ -33,6 +32,8 @@ body{
 
 main{
     position: relative;
+    margin-block: auto;
+    min-height: 70vh;
     border-radius: 10px;
     width: 60%;
     height: 70%;

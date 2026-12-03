@@ -6,13 +6,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LogIn</title>
     <link rel="stylesheet" href="./styles/finPerfil.css">
+    <link rel="stylesheet" href="./styles/site-search.css">
 </head>
-<div class="muros" id="muro2" style="display: none;">
-</div>
-<div class="muros" id="muro1" style="display: none;">
-</div>
 
 <body>
+    <header class="inner-navbar">
+        <div class="inner-navbar-row">
+            <a class="inner-navbar-brand" href="./index.html">DESIGBAY</a>
+            <form class="site-search" action="./busqueda.html" method="get" role="search">
+                <button type="submit" aria-label="Buscar"><img src="./img/lupa.svg" alt=""></button>
+                <input type="search" name="q" aria-label="Buscar título, usuario o etiqueta" placeholder="Buscar título, usuario o etiqueta" maxlength="100" required>
+            </form>
+            <nav class="inner-navbar-actions" aria-label="Cuenta">
+                <span class="inner-navbar-guest">
+                    <a href="./login.html">Acceder</a>
+                    <a href="./registro.html">Registrarse</a>
+                </span>
+                <button class="inner-navbar-logout" type="button" data-sign-out data-signed-in hidden>Cerrar sesión</button>
+                <a class="inner-navbar-icon" href="./publicar.html" aria-label="Publicar" title="Publicar" data-signed-in hidden><img src="./img/upload.svg" alt=""></a>
+                <a class="inner-navbar-icon" href="./perfil.html" aria-label="Mi perfil" title="Mi perfil" data-own-profile data-signed-in hidden><img src="./img/profile.svg" alt=""></a>
+            </nav>
+        </div>
+    </header>
     <main>
 
         <div id="ejemplo">
@@ -42,7 +57,11 @@
         </div>
 
     </main>
+    <script src="/config.js"></script>
+    <script src="/js/app-urls.js"></script>
+    <script src="./js/finPerfil.js"></script>
+    <script src="./js/header.js"></script>
+    <script src="./js/search-suggestions.js"></script>
 </body>
-<script src="./js/finPerfil.js"></script>
 
 </html>

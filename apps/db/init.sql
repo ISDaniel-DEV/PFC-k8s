@@ -1,49 +1,52 @@
-CREATE DATABASE IF NOT EXISTS `pfc-bbdd`;
-    USE `pfc-bbdd`;
-    SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
-    START TRANSACTION;
-    SET time_zone = "+00:00";
+CREATE TABLE IF NOT EXISTS usuario (
+    id INT NOT NULL AUTO_INCREMENT,
+    nombre VARCHAR(50) NOT NULL,
+    email VARCHAR(50) NOT NULL,
+    password VARCHAR(100) NOT NULL,
+    foto_perfil VARCHAR(255) NOT NULL DEFAULT '',
+    foto_banner VARCHAR(255) NOT NULL DEFAULT '',
+    NPublicaciones INT NOT NULL DEFAULT 0,
+    primera_vez BOOLEAN NOT NULL DEFAULT TRUE,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-    DROP TABLE IF EXISTS `publicacion`;
-    CREATE TABLE `publicacion` (
-      `id` int(10) NOT NULL AUTO_INCREMENT,
-      `id_autor` int(10) NOT NULL,
-      `nombre` varchar(200) NOT NULL,
-      `titulo` varchar(200) NOT NULL,
-      `descripcion` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`descripcion`)),
-      `archivo` varchar(200) NOT NULL,
-      PRIMARY KEY (`id`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE IF NOT EXISTS publicacion (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    id_autor INT NOT NULL,
+    nombre VARCHAR(255) NOT NULL,
+    titulo VARCHAR(255) NOT NULL,
+    descripcion LONGTEXT NOT NULL,
+    archivo VARCHAR(255) NOT NULL DEFAULT '',
+    imagen_portada VARCHAR(255),
+    PRIMARY KEY (id),
+    CONSTRAINT fk_publicacion_autor FOREIGN KEY (id_autor) REFERENCES usuario (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-    DROP TABLE IF EXISTS `usuario`;
-    CREATE TABLE `usuario` (
-      `id` int(10) NOT NULL,
-      `nombre` varchar(30) NOT NULL,
-      `email` varchar(50) NOT NULL,
-      `password` varchar(20) NOT NULL,
-      `NPublicaciones` int(10) NOT NULL,
-      `foto_perfil` varchar(1000) NOT NULL,
-      `foto_banner` varchar(1000) NOT NULL,
-      `primera_vez` boolean NOT NULL DEFAULT TRUE
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE IF NOT EXISTS tag (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    nombre VARCHAR(100) NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_tag_nombre (nombre)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-    INSERT INTO `usuario` (`id`, `nombre`, `email`, `password`, `NPublicaciones`, `foto_perfil`, `foto_banner`, `primera_vez`) VALUES
-    (1, 'Isaac', 'sdaniel9391@gmail.com', 'abc123', 1, '', '', TRUE),
-    (2, 'Pandorito', 'leandroutz@gmail.com', 'Abc123', 0, './img/perfil/perfil_default.png', './img/perfil/banner_default.png', TRUE);
+CREATE TABLE IF NOT EXISTS publicacion_tag (
+    publicacion_id BIGINT NOT NULL,
+    tag_id BIGINT NOT NULL,
+    PRIMARY KEY (publicacion_id, tag_id),
+    CONSTRAINT fk_publicacion_tag_publicacion FOREIGN KEY (publicacion_id) REFERENCES publicacion (id) ON DELETE CASCADE,
+    CONSTRAINT fk_publicacion_tag_tag FOREIGN KEY (tag_id) REFERENCES tag (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS archivo (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    publicacion_id BIGINT NOT NULL,
+    nombre VARCHAR(255) NOT NULL,
+    url VARCHAR(255) NOT NULL,
+    tipo VARCHAR(255),
+    PRIMARY KEY (id),
+    CONSTRAINT fk_archivo_publicacion FOREIGN KEY (publicacion_id) REFERENCES publicacion (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-    ALTER TABLE `usuario`
-      ADD PRIMARY KEY (`id`);
-    
-    ALTER TABLE `publicacion`
-      MODIFY `id` int(10) NOT NULL AUTO_INCREMENT;
-    
-    ALTER TABLE `usuario`
-      MODIFY `id` int(10) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=24;
-    
-
-    
-    INSERT INTO `publicacion` (`id`, `id_autor`, `nombre`, `titulo`, `descripcion`, `archivo`) VALUES
-      (1, 27, 'Pagina azul', 'Pagina azul', 'Pagina azul porque me encanta el azul, azul de mar azul de cielo, azul de pureza. UWU', 'a');
-    
-    COMMIT;
+INSERT IGNORE INTO tag (nombre) VALUES
+    ('tecnologia'), ('programacion'), ('java'), ('spring'), ('desarrollo'),
+    ('web'), ('backend'), ('frontend'), ('docker'), ('kubernetes');

@@ -8,12 +8,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const tagsPreview = document.getElementById('tagsPreview');
     const suggestionsContainer = document.getElementById('suggestions');
 
-    let subir = document.getElementById("subir");
-
-    subir.addEventListener("click", function () {
-        window.location.href = "publicar";
-    })
-
     if (!logeado1) {
         window.location.href = "index";
     }
@@ -108,10 +102,11 @@ document.addEventListener('DOMContentLoaded', function () {
         // Crear elemento de etiqueta
         const tagElement = document.createElement('div');
         tagElement.className = 'tag-item';
-        tagElement.innerHTML = `
-            ${tag}
-            <span class="tag-remove">&times;</span>
-        `;
+        const removeControl = document.createElement('span');
+        removeControl.className = 'tag-remove';
+        removeControl.textContent = '×';
+        tagElement.append(document.createTextNode(tag), removeControl);
+        tagElement.dataset.tag = tag;
 
         // Insertar antes del input
         tagsContainer.insertBefore(tagElement, tagsContainer.querySelector('.tags-input-wrapper'));
@@ -126,55 +121,24 @@ document.addEventListener('DOMContentLoaded', function () {
         updatePreview();
     }
 
-    // Función para eliminar una etiqueta
     function removeTag(tag) {
-        selectedTags = selectedTags.filter(t => t !== tag);
-        updateTagsDisplay();
-        updatePreview();
-    }
-
-    // Función para actualizar la visualización de etiquetas
-    function updateTagsDisplay() {
-        const tagElements = document.querySelectorAll('.tag-item');
-        tagElements.forEach(el => {
-            const tagText = el.textContent.trim().slice(0, -1); // Eliminar el ×
-            if (!selectedTags.includes(tagText)) {
-                el.remove();
-            }
+        selectedTags = selectedTags.filter(value => value !== tag);
+        document.querySelectorAll('.tag-item').forEach(element => {
+            if (element.dataset.tag === tag) element.remove();
         });
-    }
-
-    // updatePreview function is already defined below
-
-    // Función para eliminar una etiqueta
-    function removeTag(tag) {
-        console.log(`Removing tag: '${tag}'`);
-        // Eliminar de la lista de etiquetas seleccionadas
-        const index = selectedTags.indexOf(tag);
-        if (index !== -1) {
-            selectedTags.splice(index, 1);
-            console.log('Updated selectedTags after removal:', selectedTags);
-        }
-        
-        // Eliminar el elemento visual
-        const tagElements = document.querySelectorAll('.tag-item');
-        tagElements.forEach(el => {
-            if (el.textContent.trim().includes(tag)) {
-                el.remove();
-            }
-        });
-        
-        // Actualizar la vista previa
         updatePreview();
     }
 
     // Función para actualizar la vista previa
     function updatePreview() {
-        tagsPreview.innerHTML = selectedTags.length > 0
-            ? selectedTags.map(tag =>
-                `<span class="tag-preview">${tag}</span>`
-            ).join('')
-            : '<p>No hay etiquetas seleccionadas</p>';
+        tagsPreview.replaceChildren();
+        for (const tag of selectedTags) {
+            const item = document.createElement('span');
+            item.className = 'tag-preview';
+            item.textContent = tag;
+            tagsPreview.append(item);
+        }
+        if (!selectedTags.length) tagsPreview.textContent = 'No hay etiquetas seleccionadas';
     }
 
     // Función para obtener los parámetros de la URL
@@ -207,11 +171,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Manejar el botón de publicar
     const publicarButton = document.getElementById('publicar');
+    const publicarEstado = document.getElementById('publicarEstado');
     if (publicarButton) {
         publicarButton.addEventListener('click', async function () {
             console.log("'Publicar' button (id='publicar') clicked.");
             if (selectedTags.length === 0) {
-                alert('Por favor, añade al menos una etiqueta a tu publicación.');
+                publicarEstado.textContent = 'Añade al menos una etiqueta a tu publicación.';
                 return;
             }
 
@@ -220,6 +185,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             try {
                 // Mostrar indicador de carga
+                publicarEstado.textContent = '';
                 publicarBtn.disabled = true;
                 publicarBtn.textContent = 'Guardando tags...';
 
@@ -227,8 +193,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const publicacionData = getUrlParams();
                 const id_publicacion = publicacionData.id_publicacion;
 
-                if (!id_publicacion) {
-                    alert('Error: No se encontró el ID de la publicación. Asegúrate de que la URL es correcta.');
+                if (!/^[1-9]\d*$/.test(id_publicacion ?? '')) {
                     throw new Error('ID de publicación no encontrado en la URL.');
                 }
 
@@ -236,7 +201,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     tags: selectedTags
                 };
                 
-                const apiUrl = `/node/publicaciones/${id_publicacion}/tags`;
+                const apiUrl = appUrls.node(`publicaciones/${id_publicacion}/tags`);
                 
                 console.log('Enviando tags a:', apiUrl);
                 console.log('Payload:', JSON.stringify(payload));
@@ -260,14 +225,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 console.log('Tags guardados:', result);
 
-                // Mostrar mensaje de éxito y redirigir
-                alert('¡Tags añadidos con éxito a la publicación!');
-                // Considerar redirigir a la página de la publicación o a una página de confirmación
-                window.location.href = 'index.html'; // O, por ejemplo, `verPublicacion.html?id=${id_publicacion}`
+                window.location.replace(`./publicacion.html?id=${id_publicacion}`);
 
             } catch (error) {
                 console.error('Error al guardar los tags:', error);
-                alert(`Error al guardar los tags: ${error.message}`);
+                publicarEstado.textContent = `No se pudieron guardar las etiquetas. ${error.message}`;
             } finally {
                 // Restaurar el botón
                 publicarBtn.disabled = false;

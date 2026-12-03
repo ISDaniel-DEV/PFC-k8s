@@ -7,10 +7,6 @@
     <title>Registro</title>
     <link rel="stylesheet" href="./styles/registro.css">
 </head>
-<div class="muros" id="muro2" style="display: none;">
-</div>
-<div class="muros" id="muro1" style="display: none;">
-</div>
 
 <body>
     <div class="registrado" id="registrado">
@@ -18,57 +14,61 @@
             <p>Se ha registrado correctamente</p><img src="./img/animated-green-verified-check-mark-k3et2jz52jyu2v22-2360956222.gif" width="50px" alt="">
         </div>
     </div>
-    <main>
+    <div class="auth-panels">
+        <main>
 
-        <h1>Bienvenido a</h1>
+            <h1>Bienvenido a</h1>
 
-        <h1>DESIGBAY</h1>
+            <h1>DESIGBAY</h1>
 
-        <p>Comparte tu estilo con la comunidad</p>
+            <p>Comparte tu estilo con la comunidad</p>
 
-        <img src="./img/barra de diseños.png" alt="">
+            <img src="./img/barra de diseños.png" alt="">
 
-        <p>Encuentra y descargar los diseños que se adapten mejor a tus ideas y proyectos</p>
+            <p>Encuentra y descargar los diseños que se adapten mejor a tus ideas y proyectos</p>
 
-        <button id="volver">Explorar</button>
+            <button id="volver">Explorar</button>
 
-        <button id="irlogin">Ir al registro</button>
-
-    </main>
-    <div>
-        <main class="registrarse">
-
-            <h1>Registrarse</h1>
-
-            <section>
-                <label for="name">Nombre de Usuario</label>
-                <input type="text" name="name" placeholder="Example" id="nombre">
-                <p class="posicion" id="errNombre"></p>
-            </section>
-
-            <section>
-                <label for="mail">Email</label>
-                <input type="text" name="mail" placeholder="Ejemplo123@ejemplo.com" id="email">
-                <p class="posicion" id="errEmail"></p>
-            </section>
-
-            <section>
-                <label for="password">Contraseña</label>
-                <input type="password" name="password" placeholder="Contraseña" id="password">
-                <p class="posicion" id="errPassword"></p>
-            </section>
-
-            <section>
-                <label for="repassword">Repetir Contraseña</label>
-                <input type="password" name="password" placeholder="Repetir Contraseña" id="repassword">
-                <p class="posicion" id="errRepassword"></p>
-            </section>
-
-            <button id="registrar">Registrarse</button>
-            <p>¿Ya estas registrado? <a href="login">Inicia sesion</a></p>
+            <button id="irlogin">Ir al registro</button>
 
         </main>
+        <div>
+            <main class="registrarse">
+
+                <h1>Registrarse</h1>
+
+                <section>
+                    <label for="name">Nombre de Usuario</label>
+                    <input type="text" name="name" placeholder="Example" id="nombre">
+                    <p class="posicion" id="errNombre"></p>
+                </section>
+
+                <section>
+                    <label for="mail">Email</label>
+                    <input type="text" name="mail" placeholder="Ejemplo123@ejemplo.com" id="email">
+                    <p class="posicion" id="errEmail"></p>
+                </section>
+
+                <section>
+                    <label for="password">Contraseña</label>
+                    <input type="password" name="password" placeholder="Contraseña" id="password">
+                    <p class="posicion" id="errPassword"></p>
+                </section>
+
+                <section>
+                    <label for="repassword">Repetir Contraseña</label>
+                    <input type="password" name="password" placeholder="Repetir Contraseña" id="repassword">
+                    <p class="posicion" id="errRepassword"></p>
+                </section>
+
+                <button id="registrar">Registrarse</button>
+                <p>¿Ya estas registrado? <a href="login">Inicia sesion</a></p>
+
+            </main>
+        </div>
     </div>
+    <script src="/config.js"></script>
+    <script src="/js/app-urls.js"></script>
     <script src="./js/acceder.js"></script>
     <script src="./js/registro.js"></script>
 </body>

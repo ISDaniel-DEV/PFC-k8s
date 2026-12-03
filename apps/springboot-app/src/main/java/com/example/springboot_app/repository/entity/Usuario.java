@@ -5,7 +5,7 @@ import lombok.Data;
 
 @Data
 @Entity
-@Table(name = "usuario", schema = "pfc-bbdd", catalog = "")
+@Table(name = "usuario")
 public class Usuario {
 
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -22,7 +22,7 @@ public class Usuario {
     private String email;
 
     @Basic
-    @Column(name = "password", nullable = true, length = 50)
+    @Column(name = "password", nullable = true, length = 100)
     private String password;
 
     @Basic

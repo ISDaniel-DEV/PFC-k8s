@@ -1,23 +1,13 @@
-FROM node:18
+FROM node:22-bookworm-slim
 
 WORKDIR /app
-
-# Instalar dependencias
 COPY package*.json ./
-RUN npm install
-
-# Copiar el código fuente
+RUN npm ci --omit=dev
 COPY . .
 
-# Crear directorio de uploads
-RUN mkdir -p /app/public/uploads/publicaciones \
-    && chown -R node:node /app
+RUN mkdir -p /app/uploads/publicaciones /app/uploads/portadas /app/followers \
+    && chown -R node:node /app/uploads /app/followers
 
-# Cambiar al usuario node para mayor seguridad
 USER node
-
-# Puerto de la aplicación
 EXPOSE 3000
-
-# Comando para iniciar la aplicación
 CMD ["node", "app.js"]

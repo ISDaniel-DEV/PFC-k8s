@@ -2,6 +2,8 @@ package com.example.springboot_app.repository.entity;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -10,13 +12,13 @@ import java.util.Set;
 
 @Data
 @Entity
-@Table(name = "publicacion", schema = "pfc-bbdd", catalog = "")
+@Table(name = "publicacion")
 public class Publicacion {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "id_autor", nullable = false)
+    @Column(name = "id_autor", nullable = false, columnDefinition = "INT")
     private Long idAutor;
 
     @Column
@@ -25,12 +27,17 @@ public class Publicacion {
     @Column
     private String titulo;
 
-    @Column(columnDefinition = "TEXT")
+    @Column(columnDefinition = "LONGTEXT")
     private String descripcion;
 
     @Column
     private String archivo;
 
+    @Column(name = "imagen_portada")
+    private String imagenPortada;
+
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
     @ManyToMany(cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     @JoinTable(
         name = "publicacion_tag",
@@ -39,6 +46,8 @@ public class Publicacion {
     )
     private Set<Tag> tags = new HashSet<>();
     
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
     @OneToMany(mappedBy = "publicacion", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Archivo> archivos = new ArrayList<>();
     

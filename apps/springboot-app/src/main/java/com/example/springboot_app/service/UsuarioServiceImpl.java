@@ -38,7 +38,6 @@ public class UsuarioServiceImpl implements UsuarioService {
         Optional<Usuario> usuario = usuarioRepository.findUsuario(usuarioDTO.getEmail());
         if (usuario.isPresent()) {
             usuarioDTO = UsuarioDTO.convertToDTO(usuario.get());
-            log.info(String.valueOf(usuarioDTO));
             return usuarioDTO;
         } else {
             return null;
@@ -47,9 +46,6 @@ public class UsuarioServiceImpl implements UsuarioService {
 
     @Override
     public void save(UsuarioDTO usuarioDTO) {
-        log.info("ClienteServiceImpl - save: Guardar cliente: " +
-                usuarioDTO.toString());
-
         Usuario usuario = UsuarioDTO.convertToEntity(usuarioDTO);
         usuarioRepository.save(usuario);
     }

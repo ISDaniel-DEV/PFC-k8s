@@ -1,13 +1,14 @@
-console.log(localStorage.getItem("idLogeado"), localStorage.getItem("emailLogeado"), localStorage.getItem("nombreLogeado"), localStorage.getItem("passwordLogeado"), localStorage.getItem("npubliacionesLogeado"), localStorage.getItem("logeado"));
-
 let logeado = localStorage.getItem("logeado");
 let logout = document.getElementById("logout");
 
 if (logeado) {
    logout.textContent = "Cerrar sesión";
-   logout.addEventListener('click', function () {
-      localStorage.clear();
-      location.reload();
+   logout.addEventListener('click', async function () {
+      try {
+         await endAccountSession();
+      } catch {
+         window.alert('No se pudo cerrar la sesión. Inténtalo de nuevo.');
+      }
    })
 }
 

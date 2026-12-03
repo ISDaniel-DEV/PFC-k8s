@@ -1,51 +1,86 @@
-version: '3.9'
-
 services:
-
-  nodejs:
-    build: ./nodejs-app
-    container_name: nodejs-app
-    ports:
-      - "3000:3000"
-    volumes:
-      - ./nodejs-app:/app
-
   mysql:
-    image: mysql:8
-    container_name: mysql-ddbb
-    restart: always
+    image: mysql:8.4
+    restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: rootpass
-      MYSQL_DATABASE: pfc-bbdd
-      MYSQL_USER: pfcuser
-      MYSQL_PASSWORD: abc123
-    ports:
-      - "3306:3306"
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?Configura MYSQL_DATABASE en .env}
+      MYSQL_USER: ${MYSQL_USER:?Configura MYSQL_USER en .env}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Configura MYSQL_PASSWORD en .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Configura MYSQL_ROOT_PASSWORD en .env}
     volumes:
-      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
       - mysql_data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=tcp -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
 
-  backend:
+  springboot-service:
+    image: pfc-springboot:local
     build: ./springboot-app
-    container_name: springboot-app
-    ports:
-      - "8888:8888"
+    environment: &database
+      MYSQL_HOST: ${MYSQL_HOST:-mysql}
+      MYSQL_PORT: ${MYSQL_PORT:-3306}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      APP_CORS_ORIGINS: ${APP_CORS_ORIGINS:-}
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8888/api/tags"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  nodejs-service:
+    image: pfc-nodejs:local
+    build: ./nodejs-app
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-ddbb:3306/pfc-bbdd
-      SPRING_DATASOURCE_USERNAME: pfcuser
-      SPRING_DATASOURCE_PASSWORD: abc123
+      <<: *database
+      NODE_ENV: production
+      PUBLIC_NODE_BASE: ${PUBLIC_NODE_BASE:-/node}
+    volumes:
+      - node_uploads:/app/uploads
+      - node_followers:/app/followers
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/node/health').then(res => { if (!res.ok) process.exit(1); }).catch(() => process.exit(1));"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
   frontend:
+    image: pfc-frontend:local
     build: ./frontend-app
-    container_name: frontend-app
+    environment:
+      SPRING_UPSTREAM: ${SPRING_UPSTREAM:-springboot-service:8888}
+      NODE_UPSTREAM: ${NODE_UPSTREAM:-nodejs-service:3000}
+      PUBLIC_SPRING_BASE: ${PUBLIC_SPRING_BASE:-/api}
+      PUBLIC_NODE_BASE: ${PUBLIC_NODE_BASE:-/node}
+      PUBLIC_ICONS_CSS_URL: ${PUBLIC_ICONS_CSS_URL:-https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css}
     ports:
-      - "8080:80"
-    volumes:
-      - ./frontend-app/dist:/usr/share/nginx/html:ro
+      - "${FRONTEND_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-8080}:80"
     depends_on:
-      - backend
+      springboot-service:
+        condition: service_healthy
+        restart: true
+      nodejs-service:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/config.js"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
 volumes:
   mysql_data:
+  node_uploads:
+  node_followers:

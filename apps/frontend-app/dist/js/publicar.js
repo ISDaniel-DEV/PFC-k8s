@@ -1,3 +1,10 @@
+if (window.appConfig?.iconsCssUrl) {
+    const icons = document.createElement('link');
+    icons.rel = 'stylesheet';
+    icons.href = window.appConfig.iconsCssUrl;
+    document.head.appendChild(icons);
+}
+
 // Variables globales
 let archivosSeleccionados = [];
 let imagenPortada = null;
@@ -23,24 +30,14 @@ document.addEventListener('DOMContentLoaded', function () {
     const inputArchivos = document.getElementById('archivos');
     const contenedorArchivos = document.getElementById('archivos-seleccionados');
     const dropZone = document.getElementById('drop-zone');
-    const formulario = document.querySelector('form') || document.querySelector('section');
     const fotoInput = document.getElementById('fotoInput');
     const portadaPreview = document.getElementById('portadaPreview');
     const portadaSeleccionada = document.getElementById('portadaSeleccionada');
     const portadaEliminar = document.getElementById('portadaEliminar');
-    const subirBtn = document.getElementById('subir');
 
-    // Redirigir si no está logueado
-    if (typeof logeado1 !== 'undefined' && !logeado1) {
-        window.location.href = 'index';
-    }
-
-    // Configurar el botón de subir
-    if (subirBtn) {
-        subirBtn.addEventListener('click', function (e) {
-            e.preventDefault();
-            window.location.href = 'publicar';
-        });
+    if (!localStorage.getItem('logeado')) {
+        window.location.href = './index.html';
+        return;
     }
 
     // Flag to ensure styles are injected only once
@@ -439,32 +436,7 @@ async function manejarEnvioFormulario() {
     }
 
     try {
-        let id_autor = null;
-        try {
-            const idLogeado = localStorage.getItem('idLogeado');
-            if (idLogeado) {
-                id_autor = idLogeado;
-            } else {
-                const userDataString = localStorage.getItem('userData');
-                if (userDataString) {
-                    const userData = JSON.parse(userDataString);
-                    if (userData && userData.id) {
-                        id_autor = userData.id;
-                    }
-                }
-            }
-        } catch (e) {
-            console.error('Error al obtener ID del autor de localStorage:', e);
-            // Do not rethrow here, let the !id_autor check handle it to show a user-friendly message
-        }
-
-        if (!id_autor) {
-            showNotification('Error: No se pudo obtener el ID del autor. Por favor, inicia sesión de nuevo.', 'error');
-            throw new Error('ID de autor no encontrado'); // This will be caught by the outer catch
-        }
-
         const formData = new FormData();
-        formData.append('id_autor', id_autor);
         // Use the title as the publication name since we don't have a separate field for it
         formData.append('nombre', titulo); // Using titulo as nombre since there's no separate field
         formData.append('titulo', titulo);
@@ -479,11 +451,12 @@ async function manejarEnvioFormulario() {
             formData.append('imagenPortada', imagenPortada, 'portada.jpg'); 
         }
 
-        const response = await fetch('/node/upload/publicacion', {
+        const response = await fetch(appUrls.node('upload/publicacion'), {
             method: 'POST',
             body: formData, // No 'Content-Type' header, browser sets it for FormData with boundary
         });
 
+        if (response.status === 401) throw new Error("Vuelve a iniciar sesión para publicar.");
         const dataPublicacion = await response.json();
 
         if (!response.ok) {
@@ -497,7 +470,7 @@ async function manejarEnvioFormulario() {
         showNotification('Publicación y archivos subidos con éxito. Redirigiendo para añadir etiquetas...', 'success');
         
         const idPublicacionCreada = dataPublicacion.publicacion?.id;
-        const archivosSubidosBackend = dataPublicacion.publicacion?.archivos || []; 
+        const archivoUrlBackend = dataPublicacion.publicacion?.archivo_url;
         const portadaUrlBackend = dataPublicacion.publicacion?.imagen_portada_url || '';
     // }); // This was the original position of the DOMContentLoaded closer from manejarEnvioFormulario's old structure
     // It seems the actual DOMContentLoaded that starts at line 20 is the one that needs closing.
@@ -513,8 +486,8 @@ async function manejarEnvioFormulario() {
         if (portadaUrlBackend) {
              params.append('imagenPortadaUrl', portadaUrlBackend);
         }
-        if (archivosSubidosBackend.length > 0 && archivosSubidosBackend[0].filename) {
-            params.append('archivoPrincipalUrl', `/node/uploads/publicaciones/${archivosSubidosBackend[0].filename}`);
+        if (archivoUrlBackend) {
+            params.append('archivoPrincipalUrl', archivoUrlBackend);
         }
         
         setTimeout(() => {

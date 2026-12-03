@@ -1,43 +1,22 @@
-let desplegable = document.getElementById("desplegable");
-let despliege = document.getElementById("despliege");
+(() => {
+    const navbar = document.querySelector('.inner-navbar');
+    if (localStorage.getItem('logeado') !== 'true') return;
 
+    navbar.querySelector('.inner-navbar-guest').hidden = true;
+    navbar.querySelectorAll('[data-signed-in]').forEach(action => { action.hidden = false; });
 
-//Mouse over icono usuario
-if (localStorage.getItem("logeado") = true) {
-    desplegable.style.display = "flex";
-    despliege.style.display = "none";
-} else {
-    desplegable.addEventListener("mouseover", function () {
-        despliege.style.display = "flex";
-    })
-
-    desplegable.addEventListener("mouseout", function () {
-        if (window.innerWidth < 800) {
-            despliege.style.display = "none";
+    navbar.querySelector('[data-own-profile]').addEventListener('click', () => {
+        for (const [key, sessionKey] of [['id', 'idLogeado'], ['nombre', 'nombreLogeado'], ['email', 'emailLogeado']]) {
+            const value = localStorage.getItem(sessionKey);
+            if (value !== null) localStorage.setItem(key, value);
         }
-    })
+    });
 
-
-    //Mouse over en el div
-    despliege.addEventListener("mouseover", function () {
-        despliege.style.display = "flex";
-    })
-
-    despliege.addEventListener("mouseout", function () {
-        if (window.innerWidth < 800) {
-            despliege.style.display = "none";
+    navbar.querySelector('[data-sign-out]').addEventListener('click', async () => {
+        try {
+            await endAccountSession();
+        } catch {
+            window.alert('No se pudo cerrar la sesión. Inténtalo de nuevo.');
         }
-
-    })
-
-
-    window.addEventListener("resize", function () {
-        if (window.innerWidth > 800) {
-            despliege.style.display = "flex";
-        } else {
-            despliege.style.display = "none";
-        }
-    })
-
-}
-
+    });
+})();

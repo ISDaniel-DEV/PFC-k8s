@@ -36,35 +36,3 @@ if (desplegable) { // Check if desplegable element exists
         desplegable.classList.add("nav2");
     }
 }
-
-function crearJSON(id, tipo) {
-
-    fetch(`node/crearJSON/${id}/${tipo}`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json', // If you were sending JSON in the body.
-        },
-        // If you were sending json in the body.
-        // body: JSON.stringify({ id: id })
-    })
-        .then(response => {
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-            return response.json(); // or response.text() if your server sends plain text.
-        })
-        .then(data => {
-            console.log('Server response:', data);
-            // Handle the successful response from the server.
-        })
-        .catch(error => {
-            console.error('Error creating JSON file:', error);
-            // Handle the error.
-        });
-
-}
-
-if(logeado1){
-    crearJSON(localStorage.getItem("idLogeado"), "perfil");
-}
-

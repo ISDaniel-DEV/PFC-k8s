@@ -34,20 +34,7 @@ function getImageUrl(imagePath, defaultImagePath) {
         // Asegurarse de que sea una ruta relativa correcta para el frontend
         return imagePath.startsWith('.') ? imagePath : './' + imagePath.substring(imagePath.indexOf('img/perfil/'));
     }
-    // Si es una imagen subida (debería empezar con 'uploads/' o ya tener '/node/uploads/')
-    if (imagePath.startsWith('uploads/')) {
-        return '/node/' + imagePath; 
-    }
-    if (imagePath.startsWith('/node/uploads/')) {
-        return imagePath; // Ya tiene el formato correcto
-    }
-    // Si es una URL completa, usarla tal cual
-    if (imagePath.startsWith('http')) {
-        return imagePath;
-    }
-    // Como último recurso, si no coincide con nada, intentar usar la predeterminada
-    // o si es una ruta inesperada, podría ser un error y mostrar la predeterminada.
-    return defaultImagePath; 
+    return appUrls.upload(imagePath) || defaultImagePath;
 }
 
 fotoPerfilElement.src = getImageUrl(perfilImgPath, defaultPerfilImg);
@@ -83,7 +70,7 @@ guardarCambiosBtn.addEventListener('click', async function () {
             const formData = new FormData();
             formData.append('profileImage', fotoInput.files[0], 'profileImage.png');
 
-            const response = await fetch('/node/upload/profile', {
+            const response = await fetch(appUrls.node('upload/profile'), {
                 method: 'POST',
                 body: formData
             });
@@ -100,7 +87,7 @@ guardarCambiosBtn.addEventListener('click', async function () {
             const formData = new FormData();
             formData.append('bannerImage', bannerInput.files[0], 'bannerImage.png');
 
-            const response = await fetch('/node/upload/banner', {
+            const response = await fetch(appUrls.node('upload/banner'), {
                 method: 'POST',
                 body: formData
             });
@@ -125,59 +112,26 @@ guardarCambiosBtn.addEventListener('click', async function () {
 let siguienteBtn = document.getElementById("siguiente");
 
 siguienteBtn.addEventListener("click", async function () {
-    localStorage.setItem("primera_vez", 0);
-
+    siguienteBtn.disabled = true;
     try {
-        // Update primera_vez in database
-        const email = localStorage.getItem("emailLogeado");
-        console.log('Making request to /api/updatePrimeraVez with email:', email);
-        const response = await fetch(`/api/UsuarioEmail?dato=${email}`, {
-            method: 'GET',
-            headers: {
-                'Content-Type': 'application/json'
-            }
+        const response = await fetch(appUrls.node('sesion/perfil-inicial'), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                foto_perfil: localStorage.getItem('foto_perfilLogeado'),
+                foto_banner: localStorage.getItem('foto_bannerLogeado')
+            })
         });
-        console.log('Response status:', response.status);
-        const text = await response.json();
-        console.log('Response text:', text);
-        console.log('Response text:', text.nombre);
-        // Get file paths from localStorage
-        const foto_perfil = localStorage.getItem('foto_perfilLogeado') || text.foto_perfil;
-        const foto_banner = localStorage.getItem('foto_bannerLogeado') || text.foto_banner;
-
-        const newUser = {
-            id: text.id,
-            nombre: text.nombre,
-            email: text.email,
-            password: text.password,
-            npublicaciones: text.npublicaciones,
-            foto_perfil: foto_perfil,
-            foto_banner: foto_banner,
-            primera_vez: false
-        };
-        console.log(newUser);
-
-
-        if (text != null) {
-            const response = await fetch(`/api/updateUser`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(newUser)
-            });
-
-            if (!response.ok) {
-                throw new Error('Error updating user information');
-            }
-
-            console.log('User information updated successfully');
-        } else {
-            throw new Error('User data not found');
+        if (response.status === 401) {
+            location.href = loginLink(accountReturnPath());
+            return;
         }
-
-        location.href = "./index";
+        if (!response.ok) throw new Error('No se pudo guardar el perfil');
+        localStorage.setItem('primera_vez', '0');
+        location.href = accountReturnPath();
     } catch (error) {
-        console.error('Error:', error);
+        window.alert(error.message);
+    } finally {
+        siguienteBtn.disabled = false;
     }
-})
+});

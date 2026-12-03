@@ -1,5 +1,0 @@
-containers:
-- name: frontend
-  image: frontend:latest
-  ports:
-  - containerPort: 80

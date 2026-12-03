@@ -3,47 +3,13 @@ kind: Ingress
 metadata:
   name: app-ingress
   annotations:
-    nginx.ingress.kubernetes.io/ssl-redirect: "false"
-    nginx.ingress.kubernetes.io/enable-cors: "true"
-    nginx.ingress.kubernetes.io/cors-allow-origin: "*"
+    nginx.ingress.kubernetes.io/proxy-body-size: "110m"
 spec:
   ingressClassName: nginx
   rules:
     - host: pfc.local
       http:
         paths:
-          # API routes - exact matches first
-          - path: /api/UsuarioEmail
-            pathType: Exact
-            backend:
-              service:
-                name: springboot-service
-                port:
-                  number: 8888
-          - path: /api/publicaciones
-            pathType: Exact
-            backend:
-              service:
-                name: springboot-service
-                port:
-                  number: 8888
-          # Node.js service
-          - path: /node
-            pathType: Prefix
-            backend:
-              service:
-                name: nodejs-service
-                port:
-                  number: 3000
-          # Other API routes
-          - path: /api
-            pathType: Prefix
-            backend:
-              service:
-                name: springboot-service
-                port:
-                  number: 8888
-          # Frontend static files
           - path: /
             pathType: Prefix
             backend:

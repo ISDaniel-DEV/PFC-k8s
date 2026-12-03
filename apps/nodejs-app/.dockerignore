@@ -1,12 +1,7 @@
-# Ignore node_modules so Docker doesn't copy it into the image
-node_modules
-
-# Ignore logs
+node_modules/
 npm-debug.log
-
-# Ignore Dockerfile and dockerignore itself (optional)
-Dockerfile
-.dockerignore
-
-# Ignore environment files
 .env
+.env.*
+uploads/
+followers/
+json/perfil/

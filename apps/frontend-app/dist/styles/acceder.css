@@ -1,15 +1,18 @@
 
 body{
-    display: flex;
-    flex-direction: row;
     background: linear-gradient(-45deg, #8980db, #41c0ff);
     background-size: 400% 400%;
     animation: gradient 20s ease infinite;
-    height: 100vh;
-    justify-content: center;
-    align-items: center;
     margin: 0;
 
+}
+
+.auth-panels {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    position: relative;
+    height: 100vh;
 }
 
 @keyframes gradient {
@@ -25,35 +28,7 @@ body{
     }
 }
 
-.muros{
-    background-color: #239ad5;
-    height: 100vh;
-    width: 50%;
-    position: absolute;
-    z-index: 20;
-    box-shadow: 0px 0px 40px 1px;
-    top:0;
-    animation: movimiento 0.3s forwards ease-in-out;
-}
-
-#muro1 {
-    left: 0;
-}
-
-#muro2 {
-    right: 0;
-}
-
-@keyframes movimiento {
-    from {
-        width: 0%;
-    }
-    to {
-        width: 50%;
-    }
-}
-
-body > div{
+.auth-panels > div{
     position: absolute;
     right: 0;
     width: 60%;
@@ -63,7 +38,7 @@ body > div{
     height: 100vh;
 }
 
-body > main {
+.auth-panels > main {
     background-color:aliceblue;
     position: absolute;
     height:100vh;
@@ -74,24 +49,24 @@ body > main {
     padding: 0;
 }
 
-body > main img{
+.auth-panels > main img{
     width: 100%;
     box-shadow: 0px 0px 10px -px;
     margin-top: 40px;
     margin-bottom: 40px;
 }
 
-body > main h1:nth-of-type(1){
+.auth-panels > main h1:nth-of-type(1){
     color:#0f81bb;
     font-size: 30px;
 }
 
-body > main h1:nth-of-type(2){
+.auth-panels > main h1:nth-of-type(2){
     color:#0f81bb;
     font-size: 50px;
 }
 
-body > main p{
+.auth-panels > main p{
     text-align: center;
     padding-left: 40px;
     padding-right: 40px;
@@ -203,18 +178,14 @@ body main button:nth-of-type(2){
 }
 
 @media (max-width:1000px) {
-    body{
-        display: flex;
-        flex-direction: column;
-        height: 200vh;
-    }
-    body>main{
+    .auth-panels { height: 200vh; }
+    .auth-panels > main{
         position: static;
         width: 100%;
         top:0;
         height: 100vh;
     }
-    body>div{
+    .auth-panels > div{
         position: static;
         height: 100vh;
         width: 100%;
@@ -225,7 +196,7 @@ body main button:nth-of-type(2){
 }
 
 @media (max-width:500px) {
-    body>div>main{
+    .auth-panels > div>main{
         width: 100%;
         height: 100%;
         border-radius: 0;

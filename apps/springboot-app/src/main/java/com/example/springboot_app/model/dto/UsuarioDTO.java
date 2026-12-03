@@ -1,7 +1,9 @@
 package com.example.springboot_app.model.dto;
 
 import com.example.springboot_app.repository.entity.Usuario;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
+import lombok.ToString;
 
 @Data
 public class UsuarioDTO {
@@ -12,6 +14,8 @@ public class UsuarioDTO {
 
     private String email;
 
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @ToString.Exclude
     private String password;
 
     private int NPublicaciones;

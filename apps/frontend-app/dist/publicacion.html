@@ -1,69 +1,79 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 
 <head>
     <link rel="stylesheet" href="./styles/publicacion.css">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Main</title>
+    <title>Publicación · Desigbay</title>
+    <link rel="stylesheet" href="./styles/site-search.css">
+    <link rel="stylesheet" href="./styles/publications.css">
 </head>
 
 <body>
-    <header>
-        <section>
-            <a href="./index.html">
-                <h1>DESIGBAY</h1>
-            </a>
-            <div><img src="./img/lupa.svg" alt=""><input type="search" placeholder="Buscar diseños de ejemplo..."></div>
-            <nav>
-                <a href="">Explorar</a>
-                <img id="desplegable" class="" src="./img/profile.svg" alt="" >
-                <div id="despliege" class="">
-                    <a href="">Acceder</a>
-                    <a href="">Registrarse</a>
-                </div>
+    <header class="inner-navbar">
+        <div class="inner-navbar-row">
+            <a class="inner-navbar-brand" href="./index.html">DESIGBAY</a>
+            <form class="site-search" action="./busqueda.html" method="get" role="search">
+                <button type="submit" aria-label="Buscar"><img src="./img/lupa.svg" alt=""></button>
+                <input type="search" name="q" aria-label="Buscar título, usuario o etiqueta" placeholder="Buscar título, usuario o etiqueta" maxlength="100" required>
+            </form>
+            <nav class="inner-navbar-actions" aria-label="Cuenta">
+                <span class="inner-navbar-guest">
+                    <a href="./login.html">Acceder</a>
+                    <a href="./registro.html">Registrarse</a>
+                </span>
+                <button class="inner-navbar-logout" type="button" data-sign-out data-signed-in hidden>Cerrar sesión</button>
+                <a class="inner-navbar-icon" href="./publicar.html" aria-label="Publicar" title="Publicar" data-signed-in hidden><img src="./img/upload.svg" alt=""></a>
+                <a class="inner-navbar-icon" href="./perfil.html" aria-label="Mi perfil" title="Mi perfil" data-own-profile data-signed-in hidden><img src="./img/profile.svg" alt=""></a>
             </nav>
-        </section>
+        </div>
     </header>
     <main>
+        <a class="detail-back" href="./index.html">Volver a publicaciones</a>
+        <p id="publication-status" role="status">Cargando publicación…</p>
+        <article class="publication-detail" id="publication-detail" hidden>
+            <figure class="publication-media is-empty" id="publication-media">
+                <img id="publication-cover" class="publication-cover" alt="" hidden>
+                <p id="publication-no-cover">Esta publicación no tiene portada.</p>
+                <button class="publication-zoom" id="publication-zoom" type="button" hidden>Ampliar portada</button>
+            </figure>
 
-        <section>
-            <div>
-                <img src="./img/ejemplo.png" alt="">
-            </div>
-            <div>
-                <h1>Descripcion</h1>
-                <p>Para implementar el diseño del encabezado web descrito, primero se requeriría un proceso de diseño
-                    gráfico para crear los elementos visuales, como la paleta de colores, los botones de navegación, el
-                    icono de menú desplegable y el logotipo de la marca.
-
-                    Una vez que los elementos visuales estén diseñados, se procedería a la implementación técnica en el
-                    código HTML, CSS y posiblemente JavaScript:
-
-                    HTML: Se crearía una estructura de encabezado utilizando etiquetas HTML apropiadas, como para la
-                    barra de búsqueda. En el HTML se incorporarían también los enlaces a los archivos CSS y, en caso
-                    necesario, a los archivos JavaScript.
-                </p>
-            </div>
-        </section>
-        <section>
-            <div>
-                <div><img src="./img/439849181_1237295583903668_1588733579423298513_n.jpg" alt="">
-                    <p>#isaacdaniel93 <a href="" id="seguir1">+Seguir</a></p><a href="" id="seguir">+Seguir</a>
+            <aside class="publication-meta">
+                <h1 id="publication-title"></h1>
+                <div class="publication-downloads">
+                    <ul id="publication-files" class="publication-files" aria-label="Archivos adjuntos"></ul>
+                    <p id="publication-no-files" hidden>Sin archivos adjuntos</p>
                 </div>
-                <div><button>Descargar archivos</button></div>
-                <div>
-                    <p><span>13.5 k downloads</span> - <span>5 days ago</span></p>
+                <div class="publication-favorite">
+                    <button id="favorite-button" type="button" hidden>Guardar en favoritos</button>
+                    <a id="favorite-login" hidden>Inicia sesión para guardar en favoritos</a>
+                    <p id="favorite-status" role="status" hidden></p>
                 </div>
-            </div>
-            <div>
-                <h1>Blue Header</h1>
-                <p>Para implementar el diseño del encabezado web descrito, primero se requeriría un proceso de diseño
-                    gráfico para crear los elementos visuales, como la paleta de colores, los botones de navegación, el
-                    icono de menú desplegable y el logotipo de la marca.</p>
-            </div>
-        </section>
+                <a class="publication-author" id="publication-author" hidden>
+                    <img id="publication-avatar" src="./img/perfil/perfil_default.png" alt="">
+                    <span>
+                        <small>Autor</small>
+                        <strong id="publication-author-name"></strong>
+                    </span>
+                </a>
+            </aside>
 
+            <div class="publication-content">
+                <p id="publication-description" class="publication-description" hidden></p>
+                <ul id="publication-tags" class="publication-tags" aria-label="Etiquetas" hidden></ul>
+            </div>
+        </article>
+        <section class="publication-related" id="publication-related" aria-labelledby="publication-related-title" hidden>
+            <h2 id="publication-related-title">Más publicaciones</h2>
+            <ul id="publication-related-list" class="publication-related-list"></ul>
+        </section>
+        <dialog class="cover-dialog" id="publication-cover-dialog" aria-label="Portada ampliada">
+            <form method="dialog">
+                <button type="submit" autofocus>Cerrar</button>
+            </form>
+            <img id="publication-cover-expanded" alt="">
+        </dialog>
     </main>
     <hr>
     <footer>
@@ -81,7 +91,13 @@
         </section>
         <p>Copyright © 2024 Desigbay Inc. All rights reserved</p>
     </footer>
+    <script src="/config.js"></script>
+    <script src="./js/app-urls.js"></script>
+
+    <script src="./js/publication-card.js"></script>
+    <script src="./js/publicacion.js"></script>
     <script src="./js/header.js"></script>
+    <script src="./js/search-suggestions.js"></script>
 </body>
 
 </html>

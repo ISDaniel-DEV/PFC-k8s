@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+node_modules/
+**/target/
+**/uploads/
+**/followers/
+apps/nodejs-app/json/perfil/
+*.backup
+*.pem
+*.key
+*.pfx
+*.jks

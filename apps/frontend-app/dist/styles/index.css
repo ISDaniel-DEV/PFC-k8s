@@ -5,33 +5,44 @@
     text-decoration: none;
 }
 
-.muros{
-    background-color: #239ad5;
-    height: 100%;
-    width: 50%;
-    position: absolute;
+.home-curtains {
+    position: fixed;
+    inset: 0;
     z-index: 20;
-    box-shadow: 0px 0px 40px 1px;
-    top:0;
+    overflow: hidden;
+    pointer-events: none;
 }
 
-#muro1 {
+.home-curtains::before,
+.home-curtains::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    width: 50%;
+    background-color: #239ad5;
+    box-shadow: 0 0 40px 1px rgb(0 0 0 / 65%);
+    animation: open-home-curtain 0.7s ease-in-out forwards;
+}
+
+.home-curtains::before {
     left: 0;
-    animation: movimiento 0.7s forwards ease-in-out;
+    --curtain-offset: calc(-100% - 50px);
 }
 
-#muro2 {
+.home-curtains::after {
     right: 0;
-    animation: movimiento 0.7s forwards ease-in-out;
+    --curtain-offset: calc(100% + 50px);
 }
 
-@keyframes movimiento {
-    from {
-        width: 50%;
-    }
+@keyframes open-home-curtain {
     to {
-        width: 0%;
+        transform: translateX(var(--curtain-offset));
+        visibility: hidden;
     }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .home-curtains { display: none; }
 }
 
 body {
@@ -197,7 +208,7 @@ nav{
 }
 
 #subir{
-    width: 30px;
+    width: var(--account-upload-icon-size);
     cursor: pointer;
     transition-duration: 0.4s;
 }
@@ -262,8 +273,8 @@ main section section p:hover {
 
 .nav2{
     display: block;
-    width: 60px;
-    padding: 10px;
+    width: calc(var(--account-profile-icon-size) + 2 * var(--account-control-padding));
+    padding: var(--account-control-padding);
     border-radius: 10px;
     transition-duration: 0.4s;
     cursor: pointer;
@@ -278,6 +289,23 @@ main section h1 {
     font-size: 30px;
     font-family: 'Gill Sans', 'Gill Sans MT', Calibri, 'Trebuchet MS', sans-serif;
     font-weight: lighter;
+}
+
+@media (max-width: 600px) {
+    main section section {
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    main section h1 {
+        margin-left: 0;
+        font-size: clamp(1.25rem, 5vw, 1.875rem);
+    }
+
+    main section section p {
+        width: auto;
+        white-space: nowrap;
+    }
 }
 
 main section>div {
@@ -426,10 +454,11 @@ footer section:nth-of-type(1) h1 {
     right: 30px;
     top: 30px;
     color: white;
-    padding: 10px;
+    padding: var(--account-control-padding);
     border-radius: 10px;
     transition-duration: 0.4s;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    font-size: var(--account-logout-font-size);
     cursor: pointer;
     text-align: center;
 }

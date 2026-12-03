@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es" class="publication-page">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Búsqueda · Desigbay</title>
+    <link rel="stylesheet" href="./styles/publications.css">
+    <link rel="stylesheet" href="./styles/busqueda.css">
+    <link rel="stylesheet" href="./styles/site-search.css">
+</head>
+<body>
+    <header class="inner-navbar">
+        <div class="inner-navbar-row">
+            <a class="inner-navbar-brand" href="./index.html">DESIGBAY</a>
+            <form class="site-search" action="./busqueda.html" method="get" role="search">
+                <button type="submit" aria-label="Buscar"><img src="./img/lupa.svg" alt=""></button>
+                <input id="search-query" type="search" name="q" aria-label="Buscar título, usuario o etiqueta" placeholder="Buscar título, usuario o etiqueta" maxlength="100">
+                <input id="search-type" type="hidden" name="tipo" value="todos">
+            </form>
+            <nav class="inner-navbar-actions" aria-label="Cuenta">
+                <span class="inner-navbar-guest">
+                    <a href="./login.html">Acceder</a>
+                    <a href="./registro.html">Registrarse</a>
+                </span>
+                <button class="inner-navbar-logout" type="button" data-sign-out data-signed-in hidden>Cerrar sesión</button>
+                <a class="inner-navbar-icon" href="./publicar.html" aria-label="Publicar" title="Publicar" data-signed-in hidden><img src="./img/upload.svg" alt=""></a>
+                <a class="inner-navbar-icon" href="./perfil.html" aria-label="Mi perfil" title="Mi perfil" data-own-profile data-signed-in hidden><img src="./img/profile.svg" alt=""></a>
+            </nav>
+        </div>
+    </header>
+    <main class="publication-layout">
+        <h1 id="search-title">Explorar publicaciones</h1>
+        <nav class="search-filters" aria-label="Filtrar resultados">
+            <a href="?tipo=todos" data-search-type="todos">Todo</a>
+            <a href="?tipo=titulo" data-search-type="titulo">Títulos</a>
+            <a href="?tipo=usuarios" data-search-type="usuarios">Usuarios</a>
+            <a href="?tipo=etiquetas" data-search-type="etiquetas">Etiquetas</a>
+        </nav>
+        <p id="search-status" class="search-status" role="status">Cargando resultados…</p>
+
+        <section id="search-users" aria-labelledby="search-users-title" hidden>
+            <h2 id="search-users-title">Usuarios</h2>
+            <ul class="search-user-list"></ul>
+        </section>
+        <section id="search-tags" aria-labelledby="search-tags-title" hidden>
+            <h2 id="search-tags-title">Etiquetas</h2>
+            <ul class="search-tag-list"></ul>
+        </section>
+        <section id="search-publications" aria-labelledby="search-publications-title" hidden>
+            <h2 id="search-publications-title">Publicaciones</h2>
+            <ul class="publications-feed-container publication-cards-feed search-publication-list"></ul>
+        </section>
+
+        <nav id="search-pagination" class="search-pagination" aria-label="Paginación" hidden>
+            <a id="search-previous" hidden>Anterior</a>
+            <span id="search-page"></span>
+            <a id="search-next" hidden>Siguiente</a>
+        </nav>
+    </main>
+    <script src="/config.js"></script>
+    <script src="./js/app-urls.js"></script>
+    <script src="./js/publication-card.js"></script>
+    <script src="./js/busqueda.js"></script>
+    <script src="./js/header.js"></script>
+    <script src="./js/search-suggestions.js"></script>
+</body>
+</html>

@@ -12,16 +12,60 @@ spec:
       labels:
         app: springboot-app
     spec:
+      enableServiceLinks: false
+      initContainers:
+        - name: esperar-mysql
+          image: mysql:8.4
+          command:
+            - sh
+            - -ec
+            - |
+              until MYSQL_PWD="$MYSQL_PASSWORD" mysql --protocol=tcp -h "$MYSQL_HOST" -P "$MYSQL_PORT" -u "$MYSQL_USER" "$MYSQL_DATABASE" -e 'SELECT 1'; do
+                sleep 3
+              done
+          env:
+            - name: MYSQL_HOST
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: MYSQL_HOST}
+            - name: MYSQL_PORT
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: MYSQL_PORT}
+            - name: MYSQL_DATABASE
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: MYSQL_DATABASE}
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: MYSQL_USER}
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: MYSQL_PASSWORD}
       containers:
         - name: springboot
-          image: springboot-app:latest
-          imagePullPolicy: Never
+          image: pfc-springboot:local
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8888
           env:
-            - name: SPRING_DATASOURCE_URL
-              value: jdbc:mysql://mysql:3306/pfc-bbdd
-            - name: SPRING_DATASOURCE_USERNAME
-              value: pfcuser
-            - name: SPRING_DATASOURCE_PASSWORD
-              value: abc123
+            - name: MYSQL_HOST
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: MYSQL_HOST}
+            - name: MYSQL_PORT
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: MYSQL_PORT}
+            - name: MYSQL_DATABASE
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: MYSQL_DATABASE}
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: MYSQL_USER}
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: MYSQL_PASSWORD}
+            - name: APP_CORS_ORIGINS
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: APP_CORS_ORIGINS, optional: true}
+          readinessProbe:
+            httpGet:
+              path: /api/tags
+              port: 8888
+            periodSeconds: 5

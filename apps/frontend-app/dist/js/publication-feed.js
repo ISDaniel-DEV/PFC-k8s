@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     publicationsContainer.innerHTML = ''; 
 
     try {
-        const response = await fetch('/node/publicaciones');
+        const response = await fetch(appUrls.node('publicaciones'));
         if (!response.ok) {
             throw new Error(`Error al obtener publicaciones: ${response.status} ${response.statusText}`);
         }
@@ -21,41 +21,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             return;
         }
 
-        publications.forEach(pub => {
-            const objetoDiv = document.createElement('div');
-            objetoDiv.classList.add('objeto');
-
-            const linkElement = document.createElement('a');
-            linkElement.href = `publicacion.html?id=${pub.id}`; 
-
-            const contentDiv = document.createElement('div');
-
-            const img = document.createElement('img');
-            img.src = pub.imagen_url ? pub.imagen_url : './img/ejemplo.png'; // Usar placeholder si no hay imagen_url
-            img.alt = pub.titulo || 'Publicación';
-            contentDiv.appendChild(img);
-
-            const h3 = document.createElement('h3');
-            h3.textContent = pub.titulo || 'Sin título';
-            contentDiv.appendChild(h3);
-
-            linkElement.appendChild(contentDiv);
-            objetoDiv.appendChild(linkElement);
-
-            const authorP = document.createElement('p');
-            const authorLink = document.createElement('a');
-            authorLink.href = `perfil.html?id_usuario=${pub.id_autor}`;
-            authorLink.textContent = `#${pub.autor_nombre || 'Autor desconocido'}`;
-            authorP.appendChild(authorLink);
-            objetoDiv.appendChild(authorP);
-
-            // Omitimos la línea de "downloads - days ago" por ahora ya que no tenemos esos datos
-            // const statsP = document.createElement('p');
-            // statsP.textContent = 'Información no disponible';
-            // objetoDiv.appendChild(statsP);
-
-            publicationsContainer.appendChild(objetoDiv);
-        });
+        for (const publication of publications) {
+            publicationsContainer.append(renderPublicationCard(publication));
+        }
 
     } catch (error) {
         console.error('Error al cargar las publicaciones:', error);

@@ -8,112 +8,107 @@ const PORT = process.env.PORT || 3000;
 const cors = require('cors');
 const publicacionController = require('./controllers/publicacionController');
 const db = require('./db'); // Database connection pool, used for /node/publicaciones and other direct DB interactions
+const { initializeAccountTables, accountRoutes, requireAccount } = require('./account');
 
-// Enable CORS for all routes
-app.use(cors({
-    origin: '*',
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization']
-}));
-
-// Parse JSON and URL-encoded bodies with increased limits
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true, parameterLimit: 50000 }));
-
-// Serve static files from the 'uploads' directory (e.g., for publication files and cover images)
-// This will map URL paths like /uploads/portadas/* to files in ./uploads/portadas/*
-// and /uploads/publicaciones/* to files in ./uploads/publicaciones/*
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-
-// Test endpoint
-app.get('/node/test', (req, res) => {
-    res.json({ 
-        message: 'Node.js service is working!', 
-        timestamp: new Date(),
-        env: process.env.NODE_ENV || 'development'
-    });
-});
-
-// Log all requests for debugging
-app.use((req, res, next) => {
-    console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`);
-    next();
-});
-
-// Create a router for the /node path
-const nodeRouter = express.Router({ mergeParams: true });
-
-// Mount the node router at /node
-app.use('/node', nodeRouter);
-
-// Rutas de publicaciones
-app.get('/api/publicaciones', publicacionController.obtenerPublicaciones);
-app.get('/api/publicaciones/:id', publicacionController.obtenerPublicacionPorId);
-app.post('/api/publicaciones', publicacionController.crearPublicacion);
-app.put('/api/publicaciones/:id', publicacionController.actualizarPublicacion);
-app.delete('/api/publicaciones/:id', publicacionController.eliminarPublicacion);
-
-
-// Configure multer for handling file uploads
-// Create uploads directory if it doesn't exist
-const uploadDir = path.join(__dirname, 'uploads');
+const allowedOrigins = (process.env.APP_CORS_ORIGINS || '').split(',').map(origin => origin.trim());
+const publicNodeBase = (process.env.PUBLIC_NODE_BASE || '/node').replace(/\/+$/, '');
+const uploadDir = path.resolve(process.env.UPLOAD_DIR || path.join(__dirname, 'uploads'));
 const publicacionesDir = path.join(uploadDir, 'publicaciones');
 const portadasDir = path.join(uploadDir, 'portadas');
+const followersDir = path.resolve(process.env.FOLLOWERS_DIR || path.join(__dirname, 'followers'));
 
-try {
-    console.log(`Ensuring directory exists: ${publicacionesDir}`);
-    fs.mkdirSync(publicacionesDir, { recursive: true });
-    console.log(`Successfully ensured directory: ${publicacionesDir}`);
+for (const directory of [publicacionesDir, portadasDir, followersDir]) {
+    fs.mkdirSync(directory, { recursive: true });
+}
 
-    console.log(`Ensuring directory exists: ${portadasDir}`);
-    fs.mkdirSync(portadasDir, { recursive: true });
-    console.log(`Successfully ensured directory: ${portadasDir}`);
+function uploadUrl(subdirectory, filename) {
+    if (!filename) return null;
+    if (/^https?:\/\//i.test(filename)) return filename;
+    const prefix = filename.match(/^(?:\/?node\/)?\/?uploads\/(portadas|publicaciones)\//);
+    const directory = prefix ? prefix[1] : subdirectory;
+    const name = prefix ? filename.slice(prefix[0].length) : filename.replace(/^\/+/, '');
+    return `${publicNodeBase}/uploads/${directory ? directory + '/' : ''}${encodeURIComponent(name)}`;
+}
 
-    console.log('Final check - Contents of', uploadDir, ':', fs.readdirSync(uploadDir));
-    
-    if (fs.existsSync(publicacionesDir)) {
-        console.log('Contents of', publicacionesDir, ':', fs.readdirSync(publicacionesDir));
-    } else {
-        console.error('ERROR:', publicacionesDir, 'was NOT created.');
+function profileImageUrl(value) {
+    if (!value || /^(?:\.\/|\/)?img\/perfil\//.test(value)) return null;
+    if (/^https?:\/\//i.test(value)) return value;
+    return uploadUrl('', value.replace(/^(?:\/?node\/)?\/?uploads\//, ''));
+}
+
+function publicationSummary(publication) {
+    return {
+        id: publication.id,
+        titulo: publication.titulo,
+        descripcion: publication.descripcion,
+        autor_nombre: publication.autor_nombre,
+        id_autor: publication.id_autor,
+        imagen_url: uploadUrl('portadas', publication.imagen_portada)
+    };
+}
+
+async function publicationsWithTags(publications) {
+    if (publications.length === 0) return [];
+
+    const ids = publications.map(publication => publication.id);
+    const [tags] = await db.query(
+        `SELECT pt.publicacion_id, t.nombre
+         FROM publicacion_tag pt JOIN tag t ON t.id = pt.tag_id
+         WHERE pt.publicacion_id IN (?)
+         ORDER BY pt.publicacion_id, pt.tag_id`,
+        [ids]
+    );
+    const tagsById = new Map(ids.map(id => [id, []]));
+    for (const tag of tags) {
+        tagsById.get(tag.publicacion_id)?.push(tag.nombre);
     }
-    
-    if (fs.existsSync(portadasDir)) {
-        console.log('Contents of', portadasDir, ':', fs.readdirSync(portadasDir));
-    } else {
-        console.error('ERROR:', portadasDir, 'was NOT created.');
-    }
 
-} catch (err) {
-    console.error('CRITICAL ERROR during upload directory creation process:', err);
+    return publications.map(publication => ({
+        ...publicationSummary(publication),
+        etiquetas: tagsById.get(publication.id)
+    }));
+}
+
+app.use(cors({
+    origin: (origin, callback) => callback(null, allowedOrigins.includes(origin)),
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']
+}));
+app.use(express.json({ limit: '128kb' }));
+app.set('trust proxy', 1);
+
+const uploadHeaders = {
+    setHeaders(res) {
+        res.setHeader('Content-Security-Policy', 'sandbox allow-scripts');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+    }
+};
+const serveUploads = express.static(uploadDir, uploadHeaders);
+app.use(['/node/uploads', '/uploads'], serveUploads);
+app.use('/portadas', express.static(portadasDir, uploadHeaders));
+
+app.get('/node/health', async (req, res) => {
+    try {
+        await db.query('SELECT 1 FROM publicacion LIMIT 1');
+        res.json({ status: 'ok' });
+    } catch (error) {
+        res.status(503).json({ status: 'unavailable' });
+    }
+});
+
+const nodeRouter = express.Router();
+app.use('/node', nodeRouter);
+accountRoutes(nodeRouter, publicationsWithTags, setFollowing);
+for (const router of [app, nodeRouter]) {
+    router.get('/api/publicaciones', publicacionController.obtenerPublicaciones);
+    router.get('/api/publicaciones/:id', publicacionController.obtenerPublicacionPorId);
 }
 
 // Configuración común para todos los tipos de archivo
-const fileFilter = (req, file, cb) => {
-    // Tipos de archivo permitidos
-    const allowedTypes = [
-        'image/jpeg',
-        'image/png',
-        'image/gif',
-        'image/webp',
-        'application/pdf',
-        'application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'application/vnd.ms-powerpoint',
-        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-        'application/vnd.ms-excel',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'text/plain',
-        'application/zip',
-        'application/x-rar-compressed',
-        'application/x-7z-compressed',
-        'application/x-zip-compressed'
-    ];
-
-    if (allowedTypes.includes(file.mimetype)) {
-        cb(null, true);
-    } else {
-        cb(new Error(`Tipo de archivo no soportado: ${file.mimetype}. Solo se permiten imágenes, documentos y archivos comprimidos.`), false);
+const fileFilter = (_req, file, cb) => {
+    if (['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.mimetype)) {
+        return cb(null, true);
     }
+    cb(Object.assign(new Error('Sube una imagen JPG, PNG, GIF o WebP.'), { status: 400 }));
 };
 
 // Specific file filter for publication uploads (main file and cover image)
@@ -135,71 +130,29 @@ const publicationFileFilter = (req, file, cb) => {
             cb(null, true);
         } else {
             console.error(`[publicationFileFilter] Rechazado archivo principal '${file.originalname}' (tipo: ${file.mimetype}). Permitidos: HTML, ZIP, RAR, 7z, TAR, GZ`);
-            cb(new Error(`Tipo de archivo no permitido para la publicación principal: ${file.mimetype}. Solo se aceptan HTML o archivos comprimidos (zip, rar, 7z, tar, gz).`), false);
+            cb(Object.assign(new Error(`Tipo de archivo no permitido para la publicación principal: ${file.mimetype}. Solo se aceptan HTML o archivos comprimidos (zip, rar, 7z, tar, gz).`), { status: 400 }), false);
         }
     } else if (file.fieldname === 'imagenPortada') {
         if (allowedCoverImageMimeTypes.includes(file.mimetype)) {
             cb(null, true);
         } else {
             console.error(`[publicationFileFilter] Rechazada imagen de portada '${file.originalname}' (tipo: ${file.mimetype}). Permitidos: JPEG, PNG, GIF, WEBP`);
-            cb(new Error(`Tipo de archivo no permitido para la imagen de portada: ${file.mimetype}. Solo se aceptan imágenes (jpeg, png, gif, webp).`), false);
+            cb(Object.assign(new Error(`Tipo de archivo no permitido para la imagen de portada: ${file.mimetype}. Solo se aceptan imágenes (jpeg, png, gif, webp).`), { status: 400 }), false);
         }
     } else {
         console.warn(`[publicationFileFilter] Campo de archivo desconocido: ${file.fieldname}`);
-        cb(new Error(`Campo de archivo inesperado en publicationFileFilter: ${file.fieldname}`), false);
+        cb(Object.assign(new Error(`Campo de archivo inesperado en publicationFileFilter: ${file.fieldname}`), { status: 400 }), false);
     }
 };
 
 // Configuración de almacenamiento para archivos de perfil/banner
 const storage = multer.diskStorage({
     destination: function (req, file, cb) {
-        // Usar el directorio de uploads que está montado en /app/uploads
-        cb(null, '/app/uploads');
+        cb(null, uploadDir);
     },
     filename: function (req, file, cb) {
         const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
         cb(null, uniqueSuffix + '-' + file.originalname);
-    }
-});
-
-// Configuración de almacenamiento para archivos de publicaciones
-const publicacionStorage = multer.diskStorage({
-    destination: function (req, file, cb) {
-        cb(null, '/app/public/uploads/publicaciones');
-    },
-    filename: function (req, file, cb) {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, uniqueSuffix + '-' + file.originalname);
-    }
-});
-
-// Configuración de almacenamiento para imágenes de portada
-const portadaStorage = multer.diskStorage({
-    destination: function (req, file, cb) {
-        cb(null, '/app/public/uploads/portadas');
-    },
-    filename: function (req, file, cb) {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, uniqueSuffix + '-' + file.originalname);
-    }
-});
-
-// Configuración de multer para imágenes de portada
-const uploadPortada = multer({ 
-    storage: portadaStorage,
-    fileFilter: fileFilter,
-    limits: { 
-        fileSize: 50 * 1024 * 1024, // 50MB max file size
-        files: 1 // Solo un archivo por solicitud
-    }
-}).single('imagen');
-
-// Configuración de multer para archivos de publicación
-const uploadPublicacion = multer({
-    storage: publicacionStorage, // This saves to /app/public/uploads/publicaciones
-    fileFilter: fileFilter,
-    limits: {
-        fileSize: 50 * 1024 * 1024, // 50MB por archivo
     }
 });
 
@@ -239,183 +192,23 @@ const upload = multer({
     }
 });
 
-// Allow requests from all origins in development
-app.use(cors());
-
-// Crear un objeto JSON con schema ya hecho y array vacio
-const schema = JSON.stringify({
-    seguidores: [],
-    seguidos: []
-});
-
-app.use(express.json());
-
-// Log all requests
-app.use((req, res, next) => {
-    console.log(`${new Date().toISOString()} - ${req.method} ${req.url}`);
-    next();
-});
-
-// Serve uploaded files
-// Serve static files with debug logging
-const serveUploads = express.static('/app/uploads');
-const servePortadas = express.static('/app/uploads/portadas');
-
-// Serve files from the main uploads directory
-app.use('/node/uploads', (req, res, next) => {
-    console.log('Accessing file:', req.url);
-    const filePath = path.join('/app/uploads', req.url);
-    console.log('Full path:', filePath);
-    console.log('File exists:', fs.existsSync(filePath));
-    
-    // Check if the request is for a file in the portadas directory
-    if (req.url.startsWith('/portadas/')) {
-        return servePortadas(req, res, next);
-    }
-    
-    serveUploads(req, res, next);
-});
-
-// Keep this for backward compatibility
-app.use('/uploads', serveUploads);
-
-// Serve portadas directory directly
-// Serve static files from uploads directory
-app.use('/node/uploads', express.static('/app/uploads'));
-
-// Create a route to serve portadas
-app.get('/portadas/:filename', (req, res) => {
-    const filename = req.params.filename;
-    res.sendFile(path.join(portadasDir, filename));
-});
-
-// Log all requests for debugging
-app.use((req, res, next) => {
-    console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
-    next();
-});
-
-// Log static file requests
-app.use((req, res, next) => {
-    if (req.url.startsWith('/node/uploads/') || req.url.startsWith('/uploads/')) {
-        console.log('Static file request:', req.url);
-        console.log('File exists:', fs.existsSync('/app/uploads/' + req.url.split('/').pop()));
-        console.log('Directory contents:', fs.readdirSync('/app/uploads'));
-    }
-    next();
-});
-
-const handleProfileUpload = (req, res) => {
-    console.log('Profile upload request received');
-    console.log('File:', req.file);
+function handleProfileImageUpload(req, res) {
     if (!req.file) {
-        // No file uploaded, but that's okay
-        return res.json({ 
-            success: true,
-            fileUpdated: false
-        });
+        return res.json({ success: true, fileUpdated: false });
     }
-    // req.file.path is the full path where multer saved the file, e.g., /app/uploads/123.png
-    // req.file.filename is just the filename, e.g., 123.png
-    const serverFilePath = req.file.path; 
-    
-    console.log('Profile/Banner file uploaded by Multer. Original filename:', req.file.originalname, 'Saved as:', req.file.filename, 'At path:', serverFilePath);
-
-    // Verificar si el archivo existe inmediatamente después de Multer
-    if (fs.existsSync(serverFilePath)) {
-        console.log(`File ${serverFilePath} EXISTS on server immediately after upload.`);
-        try {
-            const dirContents = fs.readdirSync(path.dirname(serverFilePath));
-            console.log(`Contents of ${path.dirname(serverFilePath)} after upload:`, dirContents);
-        } catch (e) {
-            console.error(`Error reading directory ${path.dirname(serverFilePath)} after upload:`, e);
-        }
-    } else {
-        console.error(`File ${serverFilePath} DOES NOT exist on server immediately after upload.`);
-        // Attempt to list contents of the target directory anyway to see if it's empty or has other files
-        try {
-            const targetUploadDir = '/app/uploads'; // This is where files should be
-            if (fs.existsSync(targetUploadDir)) {
-                const dirContents = fs.readdirSync(targetUploadDir);
-                console.log(`Contents of ${targetUploadDir} (expected uploads dir) after failed check for ${serverFilePath}:`, dirContents);
-            } else {
-                console.error(`${targetUploadDir} (expected uploads dir) does not exist.`);
-            }
-        } catch (e) {
-            console.error(`Error reading directory ${'/app/uploads'} after failed check:`, e);
-        }
-    }
-
-    const clientAccessPath = `/node/uploads/${req.file.filename}`; // Path for client to access via Nginx proxy
-    console.log('Intended client access path:', clientAccessPath);
-    
-    res.json({ 
+    res.json({
         success: true,
         fileUpdated: true,
-        filePath: clientAccessPath 
+        filePath: `/node/uploads/${req.file.filename}`
     });
-};
+}
 
-nodeRouter.post('/upload/profile', upload.single('profileImage'), handleProfileUpload);
-app.post('/upload/profile', upload.single('profileImage'), handleProfileUpload);
-
-const handleBannerUpload = (req, res) => {
-    console.log('Banner upload request received');
-    console.log('File:', req.file);
-    if (!req.file) {
-        // No file uploaded, but that's okay
-        return res.json({ 
-            success: true,
-            fileUpdated: false
-        });
-    }
-    // req.file.path is the full path where multer saved the file, e.g., /app/uploads/123.png
-    // req.file.filename is just the filename, e.g., 123.png
-    const serverFilePath = req.file.path; 
-    
-    console.log('Profile/Banner file uploaded by Multer. Original filename:', req.file.originalname, 'Saved as:', req.file.filename, 'At path:', serverFilePath);
-
-    // Verificar si el archivo existe inmediatamente después de Multer
-    if (fs.existsSync(serverFilePath)) {
-        console.log(`File ${serverFilePath} EXISTS on server immediately after upload.`);
-        try {
-            const dirContents = fs.readdirSync(path.dirname(serverFilePath));
-            console.log(`Contents of ${path.dirname(serverFilePath)} after upload:`, dirContents);
-        } catch (e) {
-            console.error(`Error reading directory ${path.dirname(serverFilePath)} after upload:`, e);
-        }
-    } else {
-        console.error(`File ${serverFilePath} DOES NOT exist on server immediately after upload.`);
-        // Attempt to list contents of the target directory anyway to see if it's empty or has other files
-        try {
-            const targetUploadDir = '/app/uploads'; // This is where files should be
-            if (fs.existsSync(targetUploadDir)) {
-                const dirContents = fs.readdirSync(targetUploadDir);
-                console.log(`Contents of ${targetUploadDir} (expected uploads dir) after failed check for ${serverFilePath}:`, dirContents);
-            } else {
-                console.error(`${targetUploadDir} (expected uploads dir) does not exist.`);
-            }
-        } catch (e) {
-            console.error(`Error reading directory ${'/app/uploads'} after failed check:`, e);
-        }
-    }
-
-    const clientAccessPath = `/node/uploads/${req.file.filename}`; // Path for client to access via Nginx proxy
-    console.log('Intended client access path:', clientAccessPath);
-    
-    res.json({ 
-        success: true,
-        fileUpdated: true,
-        filePath: clientAccessPath 
-    });
-};
-
-nodeRouter.post('/upload/banner', upload.single('bannerImage'), handleBannerUpload);
-app.post('/upload/banner', upload.single('bannerImage'), handleBannerUpload);
+nodeRouter.post('/upload/profile', requireAccount, upload.single('profileImage'), handleProfileImageUpload);
+nodeRouter.post('/upload/banner', requireAccount, upload.single('bannerImage'), handleProfileImageUpload);
 
 // Middleware para manejar errores de Multer
 const handleMulterErrors = (err, req, res, next) => {
-    if (err) {
+    if (err instanceof multer.MulterError || err.status === 400) {
         console.error('Multer error:', err);
         if (err.code === 'LIMIT_FILE_SIZE') {
             return res.status(413).json({
@@ -441,15 +234,12 @@ const handleMulterErrors = (err, req, res, next) => {
         
         return res.status(500).json({
             success: false,
-            error: 'Error al procesar el archivo',
-            details: process.env.NODE_ENV === 'development' ? err.message : undefined
+            error: 'Error al procesar el archivo'
         });
     }
-    next();
+    next(err);
 };
 
-// Endpoint to get all publications for the index page
-// Endpoint to get all publications for the index page
 nodeRouter.get('/publicaciones', async (req, res) => {
     console.log('=== Solicitud para obtener todas las publicaciones ===');
     try {
@@ -471,47 +261,94 @@ nodeRouter.get('/publicaciones', async (req, res) => {
         `;
         const [publicaciones] = await db.query(query);
 
-        const publicacionesConUrlCompleta = publicaciones.map(pub => {
-            let fullImageUrl = null;
-            const host = req.get('host'); // Get host once
-            const protocol = req.protocol; // Get protocol once
-
-            if (pub.imagen_portada) { // Prioritize imagen_portada
-                const basePath = `${protocol}://${host}/node/uploads/portadas`;
-                fullImageUrl = `${basePath}/${pub.imagen_portada.replace(/^\/+/, '')}`;
-            } else if (pub.archivo) { // Fallback to pub.archivo if imagen_portada is null and archivo exists
-                const basePath = `${protocol}://${host}/node/uploads/publicaciones`;
-                let filename = pub.archivo;
-                // Remove "uploads/publicaciones/" prefix if it accidentally got included in the stored filename
-                if (filename.startsWith('uploads/publicaciones/')) {
-                    filename = filename.substring('uploads/publicaciones/'.length);
-                }
-                // Remove any remaining leading slashes from the filename itself
-                filename = filename.replace(/^\/+/, '');
-                fullImageUrl = `${basePath}/${filename}`;
-            }
-
-            return {
-                id: pub.id,
-                titulo: pub.titulo,
-                descripcion: pub.descripcion,
-                autor_nombre: pub.autor_nombre,
-                id_autor: pub.id_autor,
-                imagen_url: fullImageUrl, // This will be the URL for the <img> tag
-                // archivo: pub.archivo, // Keep original filenames if needed by frontend
-                // imagen_portada: pub.imagen_portada // Keep original filenames if needed by frontend
-            };
-        });
-
-        res.status(200).json(publicacionesConUrlCompleta);
+        res.json(await publicationsWithTags(publicaciones));
     } catch (error) {
         console.error('Error al obtener las publicaciones:', error);
-        res.status(500).json({ message: 'Error interno del servidor al obtener publicaciones.', error: error.message });
+        res.status(500).json({ message: 'Error interno del servidor al obtener publicaciones.' });
+    }
+});
+
+nodeRouter.get('/busqueda', async (req, res) => {
+    const { q = '', tipo = 'todos', pagina = '1', exacta, sugerencias } = req.query;
+    const page = typeof pagina === 'string' ? Number(pagina) : NaN;
+    const isSuggestions = sugerencias === '1';
+    const pageSize = isSuggestions ? 3 : 24;
+    const descriptionField = isSuggestions ? 'NULL AS descripcion' : 'p.descripcion';
+    if (typeof q !== 'string' || q.length > 100 ||
+        !['todos', 'titulo', 'usuarios', 'etiquetas'].includes(tipo) ||
+        typeof pagina !== 'string' || !/^[1-9]\d*$/.test(pagina) ||
+        !Number.isSafeInteger(page * pageSize)) {
+        return res.status(400).json({ message: 'La consulta de búsqueda no es válida.' });
+    }
+
+    const term = q.trim();
+    const pattern = `%${term.replace(/[!%_]/g, character => '!' + character)}%`;
+    // mysql2 binds JS numbers as doubles. LIMIT and OFFSET require integer SQL values.
+    const pagination = `LIMIT ${pageSize + 1} OFFSET ${(page - 1) * pageSize}`;
+    const match = column => `${column} COLLATE utf8mb4_0900_ai_ci LIKE ? ESCAPE '!'`;
+    const titleMatch = `(${match('p.titulo')} OR ${match('p.nombre')})`;
+    const authorMatch = match('u.nombre');
+    const exactTag = tipo === 'etiquetas' && exacta === '1';
+    const tagMatch = exactTag ? 't.nombre COLLATE utf8mb4_0900_ai_ci = ?' : match('t.nombre');
+    const tagValue = exactTag ? term : pattern;
+    const publicationTagMatch = `EXISTS (
+        SELECT 1 FROM publicacion_tag pt JOIN tag t ON t.id = pt.tag_id
+        WHERE pt.publicacion_id = p.id AND ${tagMatch}
+    )`;
+
+    const publicationFilters = {
+        todos: [`(${titleMatch} OR ${authorMatch} OR ${publicationTagMatch})`, pattern, pattern, pattern, tagValue],
+        titulo: [titleMatch, pattern, pattern],
+        etiquetas: [publicationTagMatch, tagValue]
+    };
+    const [where, ...parameters] = term ? publicationFilters[tipo] ?? [] : [];
+
+    try {
+        const [publications, users, tags] = await Promise.all([
+            (tipo === 'usuarios' || (!term && tipo === 'etiquetas')) ? [] :
+                db.execute(
+                    `SELECT p.id, p.titulo, ${descriptionField}, p.imagen_portada, u.nombre AS autor_nombre, p.id_autor
+                     FROM publicacion p JOIN usuario u ON u.id = p.id_autor
+                     ${where ? 'WHERE ' + where : ''}
+                     ORDER BY p.id DESC ${pagination}`,
+                    parameters
+                ).then(([rows]) => rows),
+            term && ['todos', 'usuarios'].includes(tipo) ?
+                db.execute(
+                    `SELECT u.id, u.nombre, u.foto_perfil FROM usuario u
+                     WHERE ${authorMatch} ORDER BY u.nombre, u.id ${pagination}`,
+                    [pattern]
+                ).then(([rows]) => rows) : [],
+            term && ['todos', 'etiquetas'].includes(tipo) ?
+                db.execute(
+                    `SELECT t.nombre FROM tag t
+                     WHERE ${tagMatch} ORDER BY t.nombre, t.id ${pagination}`,
+                    [tagValue]
+                ).then(([rows]) => rows) : []
+        ]);
+
+        const pagePublications = publications.slice(0, pageSize);
+
+        res.json({
+            publicaciones: isSuggestions
+                ? pagePublications.map(publicationSummary)
+                : await publicationsWithTags(pagePublications),
+            usuarios: users.slice(0, pageSize).map(user => ({
+                id: user.id,
+                nombre: user.nombre,
+                foto_perfil_url: profileImageUrl(user.foto_perfil)
+            })),
+            etiquetas: tags.slice(0, pageSize).map(tag => tag.nombre),
+            hayMas: [publications, users, tags].some(rows => rows.length > pageSize)
+        });
+    } catch (error) {
+        console.error('Error en la búsqueda:', error);
+        res.status(500).json({ message: 'No se pudo completar la búsqueda.' });
     }
 });
 
 // Endpoint para subir publicación con portada y archivos
-nodeRouter.post('/upload/publicacion', (req, res, next) => {
+nodeRouter.post('/upload/publicacion', requireAccount, (req, res) => {
     console.log('=== Iniciando subida de publicación con portada y archivos ===');
 
     uploadPublicationFields(req, res, async function(err) {
@@ -531,17 +368,13 @@ nodeRouter.post('/upload/publicacion', (req, res, next) => {
             });
         }
 
-        console.log('req.files al inicio de /upload/publicacion:', JSON.stringify(req.files, null, 2));
-        if (err) {
-            console.error('Error en multer uploadPublicationFields:', err);
-            // Pass error to the generic multer error handler or a specific one if defined after this route
-            return next(err); 
-        }
-
-        const { id_autor, nombre, titulo, descripcion } = req.body;
+        const { nombre, titulo, descripcion } = req.body;
+        const id_autor = req.accountId;
 
         // Validar datos del body
-        if (!id_autor || !titulo || !descripcion ) { // 'nombre' podría ser opcional o derivado
+        if (typeof titulo !== 'string' || !titulo.trim() || titulo.length > 255 ||
+            typeof descripcion !== 'string' || !descripcion.trim() || descripcion.length > 10000 ||
+            (nombre !== undefined && (typeof nombre !== 'string' || nombre.length > 255))) {
             // Limpiar archivos subidos si faltan datos del body
             if (req.files) {
                 if (req.files.archivos) req.files.archivos.forEach(f => fs.unlink(f.path, e => e && console.error(`Error eliminando archivo ${f.path}:`, e)));
@@ -549,15 +382,14 @@ nodeRouter.post('/upload/publicacion', (req, res, next) => {
             }
             return res.status(400).json({
                 success: false,
-                error: 'Faltan datos obligatorios de la publicación (id_autor, titulo, descripcion). El campo nombre es opcional.',
-                receivedFields: req.body
+                error: 'Introduce un título y una descripción válidos.'
             });
         }
         
         const archivosPrincipales = req.files && req.files.archivos ? req.files.archivos : [];
         const archivoPortadaFile = req.files && req.files.imagenPortada ? req.files.imagenPortada[0] : null;
 
-        const archivoRuta = archivosPrincipales.length > 0 ? archivosPrincipales[0].filename : null;
+        const archivoRuta = archivosPrincipales[0]?.filename || '';
         const portadaRuta = archivoPortadaFile ? archivoPortadaFile.filename : null;
         
         let connection;
@@ -565,9 +397,7 @@ nodeRouter.post('/upload/publicacion', (req, res, next) => {
             connection = await db.getConnection();
             await connection.beginTransaction();
 
-            // Asegúrate que 'nombre' (el campo de la tabla) puede ser NULL si no se provee o es opcional.
-            // Si 'nombre' es obligatorio en la tabla, debes asegurar que req.body.nombre tiene valor.
-            const publicacionNombre = nombre || null; // Si nombre no viene en el body, se inserta NULL (si la tabla lo permite)
+            const publicacionNombre = nombre || titulo;
 
             const [result] = await connection.execute(
                 'INSERT INTO publicacion (id_autor, nombre, titulo, descripcion, archivo, imagen_portada) VALUES (?, ?, ?, ?, ?, ?)',
@@ -585,8 +415,8 @@ nodeRouter.post('/upload/publicacion', (req, res, next) => {
                     nombre: publicacionNombre,
                     titulo: titulo,
                     descripcion: descripcion,
-                    archivo_url: archivoRuta ? `/uploads/publicaciones/${archivoRuta}` : null,
-                    imagen_portada_url: portadaRuta ? `/uploads/portadas/${portadaRuta}` : null
+                    archivo_url: uploadUrl('publicaciones', archivoRuta),
+                    imagen_portada_url: uploadUrl('portadas', portadaRuta)
                 }
             });
 
@@ -599,21 +429,16 @@ nodeRouter.post('/upload/publicacion', (req, res, next) => {
                 if (req.files.imagenPortada) req.files.imagenPortada.forEach(f => fs.unlink(f.path, e => e && console.error(`Error eliminando portada ${f.path} tras error DB:`, e)));
             }
             // Evitar enviar detalles del error de SQL al cliente en producción
-            const errorMessage = process.env.NODE_ENV === 'development' ? error.message : 'Error al guardar la publicación.';
-            res.status(500).json({ success: false, error: errorMessage });
+            res.status(500).json({ success: false, error: 'Error al guardar la publicación.' });
         } finally {
             if (connection) connection.release();
         }
     });
 });
 
-// Middleware para manejar errores de Multer (debe estar después de las rutas que usan Multer o ser global)
-// Este ya está definido antes, así que las rutas de Multer lo usarán si llaman a next(err).
-// nodeRouter.use(handleMulterErrors); // Si no está ya globalmente aplicado a nodeRouter
-
 // Follower endpoints
 // Endpoint to associate tags with a publication
-nodeRouter.post('/publicaciones/:id/tags', async (req, res) => {
+nodeRouter.post('/publicaciones/:id/tags', requireAccount, async (req, res) => {
     const publicacionId = req.params.id;
     const { tags } = req.body; // Expecting { "tags": ["tag1", "tag2", ...] }
 
@@ -622,7 +447,7 @@ nodeRouter.post('/publicaciones/:id/tags', async (req, res) => {
     if (!publicacionId) {
         return res.status(400).json({ error: 'Publication ID is required.' });
     }
-    if (!tags || !Array.isArray(tags)) {
+    if (!Array.isArray(tags) || tags.length > 20 || tags.some(tag => typeof tag !== 'string' || tag.trim().length > 100)) {
         return res.status(400).json({ error: 'Tags array is required.' });
     }
     // Note: If you want to allow an empty tags array to, for example, clear existing tags,
@@ -633,6 +458,11 @@ nodeRouter.post('/publicaciones/:id/tags', async (req, res) => {
     try {
         connection = await db.getConnection(); // Get a connection from the pool
         await connection.beginTransaction();
+        const [[owner]] = await connection.execute('SELECT id_autor FROM publicacion WHERE id = ? FOR UPDATE', [publicacionId]);
+        if (!owner || String(owner.id_autor) !== String(req.accountId)) {
+            await connection.rollback();
+            return res.sendStatus(owner ? 403 : 404);
+        }
         console.log(`Transaction started for publication ID ${publicacionId} to associate tags.`);
 
         for (const tagName of tags) {
@@ -687,7 +517,7 @@ nodeRouter.post('/publicaciones/:id/tags', async (req, res) => {
             await connection.rollback();
         }
         console.error('Error associating tags with publication:', error);
-        res.status(500).json({ error: 'Failed to associate tags with publication.', details: error.message });
+        res.status(500).json({ error: 'No se pudieron guardar las etiquetas.' });
     } finally {
         if (connection) {
             connection.release();
@@ -697,276 +527,124 @@ nodeRouter.post('/publicaciones/:id/tags', async (req, res) => {
 });
 
 
-nodeRouter.post('/nuevoSeguidor/:id/:idSeguidor', (req, res) => {
-    const { id, idSeguidor } = req.params;
-    console.log(`Adding follower: ${idSeguidor} to user: ${id}`);
-    
+nodeRouter.get('/usuario/:id/info', async (req, res, next) => {
     try {
-        // Create followers file if it doesn't exist
-        const followersDir = '/app/followers';
-        if (!fs.existsSync(followersDir)) {
-            fs.mkdirSync(followersDir, { recursive: true });
-        }
-        
-        const filePath = path.join(followersDir, `${id}.json`);
-        let data = { seguidores: [], seguidos: [] };
-        
-        if (fs.existsSync(filePath)) {
-            data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-        }
-        
-        // Add follower if not already following
-        if (!data.seguidores.includes(idSeguidor)) {
-            data.seguidores.push(idSeguidor);
-            fs.writeFileSync(filePath, JSON.stringify(data));
-        }
-        
-        // Update the follower's 'seguidos' list
-        const followerPath = path.join(followersDir, `${idSeguidor}.json`);
-        let followerData = { seguidores: [], seguidos: [] };
-        
-        if (fs.existsSync(followerPath)) {
-            followerData = JSON.parse(fs.readFileSync(followerPath, 'utf8'));
-        }
-        
-        if (!followerData.seguidos.includes(id)) {
-            followerData.seguidos.push(id);
-            fs.writeFileSync(followerPath, JSON.stringify(followerData));
-        }
-        
-        res.json({ success: true });
-    } catch (error) {
-        console.error('Error adding follower:', error);
-        res.status(500).json({ error: 'Error adding follower' });
-    }
-});
-
-app.post('/node/nuevoSeguidor/:id/:idSeguidor', (req, res) => {
-    const { id, idSeguidor } = req.params;
-    console.log(`Adding follower: ${idSeguidor} to user: ${id}`);
-    
-    try {
-        // Create followers file if it doesn't exist
-        const followersDir = '/app/followers';
-        if (!fs.existsSync(followersDir)) {
-            fs.mkdirSync(followersDir, { recursive: true });
-        }
-        
-        const filePath = path.join(followersDir, `${id}.json`);
-        let data = { seguidores: [], seguidos: [] };
-        
-        if (fs.existsSync(filePath)) {
-            data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-        }
-        
-        // Add follower if not already following
-        if (!data.seguidores.includes(idSeguidor)) {
-            data.seguidores.push(idSeguidor);
-            fs.writeFileSync(filePath, JSON.stringify(data));
-        }
-        
-        // Update the follower's 'seguidos' list
-        const followerPath = path.join(followersDir, `${idSeguidor}.json`);
-        let followerData = { seguidores: [], seguidos: [] };
-        
-        if (fs.existsSync(followerPath)) {
-            followerData = JSON.parse(fs.readFileSync(followerPath, 'utf8'));
-        }
-        
-        if (!followerData.seguidos.includes(id)) {
-            followerData.seguidos.push(id);
-            fs.writeFileSync(followerPath, JSON.stringify(followerData));
-        }
-        
-        res.json({ success: true });
-    } catch (error) {
-        console.error('Error adding follower:', error);
-        res.status(500).json({ error: 'Error adding follower' });
-    }
-});
-
-app.post('/node/cantidadSeguidores/:id', (req, res) => {
-    const { id } = req.params;
-    console.log(`Getting follower count for user: ${id}`);
-    
-    try {
-        const followersDir = '/app/followers';
-        const filePath = path.join(followersDir, `${id}.json`);
-        
-        if (!fs.existsSync(filePath)) {
-            return res.json({ cantidadSeguidores: 0, cantidadSeguidos: 0 });
-        }
-        
-        const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+        const [rows] = await db.execute(
+            'SELECT id, nombre, foto_perfil, foto_banner FROM usuario WHERE id = ?',
+            [req.params.id]
+        );
+        const user = rows[0];
+        if (!user) return res.status(404).json({ success: false, message: 'Usuario no encontrado.' });
         res.json({
-            cantidadSeguidores: data.seguidores.length,
-            cantidadSeguidos: data.seguidos.length
-        });
-    } catch (error) {
-        console.error('Error getting follower count:', error);
-        res.status(500).json({ error: 'Error getting follower count' });
-    }
-});
-
-// Only start the server if this file is run directly
-if (require.main === module) {
-    app.listen(PORT, () => {
-        console.log(`Server is running on port ${PORT}`);
-    });
-}
-
-// Export the app for testing or programmatic use
-module.exports = app;
-
-//Crear JSON
-
-app.post('/crearJSON/:id/:tipo', (req, res) => {
-    const id = req.params.id;
-    const tipo = req.params.tipo; //tipo de json a crear, seguidos o publicaciones
-    crearJSON(id, schema, tipo);
-
-    res.send({message:'File created successfully!'});
-});
-
-app.post('/nuevoSeguidor/:id/:idSeguidor/:tipo', (req, res) => {
-    const id = req.params.id;
-    const idSeguidor = req.params.idSeguidor; 
-
-
-    nuevoSeguidor(id, idSeguidor, tipo);
-
-    res.send({message:'Follower added succesfully successfully!'});
-});
-
-app.post('/cantidadSeguidores/:id', (req, res) => {
-    const id = req.params.id;
-    leerJSON("./json/perfil/" + id + "perfil.json", (err, data) => {
-        if (err) {
-            console.log('Error reading file:', err);
-        } else {
-            console.log('Data after adding new follower:', data);
-            let cantidadSeguidores = data.seguidores.length;
-            let cantidadSeguidos = data.seguidos.length;
-            console.log('Number of followers:', cantidadSeguidores);
-            res.send({ cantidadSeguidores: cantidadSeguidores, cantidadSeguidos: cantidadSeguidos });
-        }
-    });
-});
-
-function crearJSON(id, contenido, tipo) {
-    const filePath = "./json/"  +tipo+"/"  +  id  +  tipo  +  ".json"; 
-
-    // Verificar si el archivo ya existe
-    fs.access(filePath, fs.constants.F_OK, (err) => {
-        if (err) {
-            // El archivo no existe, crearlo
-            fs.writeFile(filePath, contenido, (err) => {
-                if (err) {
-                    console.log('Error writing file:', err);
-                } else {
-                    console.log('File written successfully');
-                }
-            });
-        } else {
-            console.log('File already exists, no action taken.');
-        }
-    });
-}
-
-//Leer el archivo JSON existente
-function leerJSON(rutaArchivo, callback) {
-    fs.readFile(rutaArchivo, 'utf8', (error, datosArchivo) => {
-        if (error) {
-            console.error('Error al leer el archivo:', error);
-            return callback(error);
-        }
-
-        try {
-            const objetoJson = JSON.parse(datosArchivo);
-            console.log('Datos JSON leídos:', objetoJson);
-            return callback(null, objetoJson);
-        } catch (errorParseo) {
-            console.error('Error al analizar la cadena JSON:', errorParseo);
-            return callback(errorParseo);
-        }
-    });
-}
-
-
-
-//Crear nuevo seguidor con id del creador y id del seguidor
-function nuevoSeguidor(id, idSeguidor, tipo) {
-    // Leer el archivo JSON existente
-    leerJSON(id + "seguidos.json", (err, data) => {
-        if (err) {
-            console.log('Error reading file:', err);
-        } else {
-            // Agregar el nuevo objeto al array existente
-            data.data.push(idSeguidor);
-            // Escribir el array actualizado en el archivo JSON
-            fs.writeFile("./json/"+tipo+ "/" + id + tipo + ".json", JSON.stringify(data, null, 2), (err) => {
-                if (err) {
-                    console.log('Error writing file:', err);
-                } else {
-                    console.log('File written successfully');
-                }
-            });
-        }
-    });
-};
-
-//Borrar seguidor con id del creador y id del seguidor
-function borrarSeguidor(id, idSeguidor) {
-    // Leer el archivo JSON existente
-    leerJSON(id + "seguidos.json", (err, data) => {
-        if (err) {
-            console.log('Error reading file:', err);
-        } else {
-            // Filtrar el array para eliminar el objeto con el ID del seguidor
-            data.data = data.data.filter(seguidor => seguidor.id !== idSeguidor);
-            // Escribir el array actualizado en el archivo JSON
-            fs.writeFile(id + "seguidos.json", JSON.stringify(data, null, 2), (err) => {
-                if (err) {
-                    console.log('Error writing file:', err);
-                } else {
-                    console.log('File written successfully');
-                }
-            });
-        }
-    });
-};
-
-
-//nuevoSeguidor(id, 7);
-
-
-//borrarSeguidor(id, 7);
-
-/*
-fs.writeFile('newCustomer.json', JSON.stringify(newObject, null, 2), (err) => {
-    if (err) {
-        console.log('Error writing file:', err);
-    } else {
-        console.log('File written successfully');
-    }
-
-})
-*/
-
-/*
-jsonReader(id +'seguidos.json', (err, data) => {
-    if (err) {
-        console.log('Error reading file:', err);
-    } else {
-        data.push(newObject);
-        console.log('Updated data:', data);
-        fs.writeFile(id + "seguidos.json", JSON.stringify(data, null, 2), (err) => {
-            if (err) {
-                console.log('Error writing file:', err);
-            } else {
-                console.log('File written successfully');
+            success: true,
+            usuario: {
+                id: user.id,
+                nombre: user.nombre,
+                foto_perfil_url: profileImageUrl(user.foto_perfil),
+                foto_banner_url: profileImageUrl(user.foto_banner)
             }
         });
+    } catch (error) {
+        next(error);
     }
 });
-*/
+
+nodeRouter.get('/usuario/:id/publicaciones', async (req, res, next) => {
+    try {
+        const [rows] = await db.execute(
+            `SELECT p.id, p.titulo, p.descripcion, p.imagen_portada, p.id_autor, u.nombre AS autor_nombre
+             FROM publicacion p JOIN usuario u ON p.id_autor = u.id
+             WHERE u.id = ? ORDER BY p.id DESC`,
+            [req.params.id]
+        );
+        const publications = await publicationsWithTags(rows);
+        res.json({
+            success: true,
+            publicaciones: publications.map(publication => ({
+                ...publication,
+                user_id: publication.id_autor,
+                nombre_usuario: publication.autor_nombre,
+                foto_portada_url: publication.imagen_url
+            }))
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+function followerPath(id) {
+    return path.join(followersDir, `${id}.json`);
+}
+
+function readFollowers(id) {
+    const current = followerPath(id);
+    const legacy = path.join(__dirname, 'json', 'perfil', `${id}perfil.json`);
+    for (const candidate of [current, legacy]) {
+        try {
+            return JSON.parse(fs.readFileSync(candidate, 'utf8'));
+        } catch (error) {
+            if (error.code !== 'ENOENT') throw error;
+        }
+    }
+    return { seguidores: [], seguidos: [] };
+}
+
+function requireUserIds(req, res, next) {
+    if (!/^\d{1,10}$/.test(req.params.id)) {
+        return res.status(400).json({ success: false, message: 'Identificador de usuario inválido.' });
+    }
+    next();
+}
+
+function setFollowing(id, idSeguidor, following) {
+    const user = readFollowers(id);
+    const alreadyFollowing = user.seguidores.some(value => String(value) === idSeguidor);
+    if (following === undefined) {
+        return { siguiendo: alreadyFollowing, cantidadSeguidores: user.seguidores.length };
+    }
+    const viewer = readFollowers(idSeguidor);
+    function updatedList(ids, member) {
+        const unique = ids.filter(value => String(value) !== member);
+        if (following) unique.push(member);
+        return unique;
+    }
+    const followers = updatedList(user.seguidores, idSeguidor);
+    const followed = updatedList(viewer.seguidos, id);
+    fs.writeFileSync(followerPath(id), JSON.stringify({ ...user, seguidores: followers }));
+    try {
+        fs.writeFileSync(followerPath(idSeguidor), JSON.stringify({ ...viewer, seguidos: followed }));
+    } catch (error) {
+        fs.writeFileSync(followerPath(id), JSON.stringify(user));
+        throw error;
+    }
+    return { siguiendo: following, cantidadSeguidores: followers.length };
+}
+
+function countFollowers(req, res) {
+    const data = readFollowers(req.params.id);
+    res.json({ cantidadSeguidores: data.seguidores.length, cantidadSeguidos: data.seguidos.length });
+}
+
+for (const router of [app, nodeRouter]) {
+    router.post('/cantidadSeguidores/:id', requireUserIds, countFollowers);
+}
+
+app.use(handleMulterErrors);
+app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
+    if (error.status === 413) return res.status(413).json({ error: 'La solicitud es demasiado grande.' });
+    if (error.status === 400) return res.status(400).json({ error: 'Solicitud inválida.' });
+    console.error('Error inesperado en Node:', error.message);
+    res.status(500).json({ error: 'Error interno del servidor.' });
+});
+
+if (require.main === module) {
+    initializeAccountTables().then(() => {
+        app.listen(PORT, () => console.log(`Server is running on port ${PORT}`));
+    }).catch(error => {
+        console.error('Error al preparar las tablas de cuenta:', error.message);
+        process.exitCode = 1;
+        return db.end();
+    });
+}
+module.exports = app;

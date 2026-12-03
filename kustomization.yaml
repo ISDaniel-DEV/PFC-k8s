@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - infra/k8s/mysql/deployment.yaml
+  - infra/k8s/mysql/pvc.yaml
+  - infra/k8s/mysql/service.yaml
+  - infra/k8s/springboot/deployment.yaml
+  - infra/k8s/springboot/service.yaml
+  - infra/k8s/nodejs/deployment.yaml
+  - infra/k8s/nodejs/pvc.yaml
+  - infra/k8s/nodejs/service.yaml
+  - infra/k8s/frontend/deployment.yaml
+  - infra/k8s/frontend/service.yaml
+
+configMapGenerator:
+  - name: mysql-initdb-config
+    files:
+      - init.sql=apps/db/init.sql
+
+secretGenerator:
+  - name: pfc-env
+    envs:
+      - .env

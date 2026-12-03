@@ -5,35 +5,6 @@
     text-decoration: none;
 }
 
-.muros{
-    background-color: #239ad5;
-    height: 100%;
-    width: 50%;
-    position: absolute;
-    z-index: 20;
-    box-shadow: 0px 0px 40px 1px;
-    top:0;
-}
-
-#muro1 {
-    left: 0;
-    animation: movimiento 0.7s forwards ease-in-out;
-}
-
-#muro2 {
-    right: 0;
-    animation: movimiento 0.7s forwards ease-in-out;
-}
-
-@keyframes movimiento {
-    from {
-        width: 50%;
-    }
-    to {
-        width: 0%;
-    }
-}
-
 body {
     display: flex;
     flex-direction: column;

@@ -2,10 +2,10 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: nodejs-app
-  labels:
-    app: nodejs-app
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: nodejs-app
@@ -14,61 +14,65 @@ spec:
       labels:
         app: nodejs-app
     spec:
-      containers:
-        - name: nodejs-app
-          image: calvinhub/pfc-k8s-nodejs-app:latest
-          imagePullPolicy: Always
-          ports:
-            - containerPort: 3000
-          resources:
-            requests:
-              cpu: "100m"
-              memory: "256Mi"
-            limits:
-              cpu: "500m"
-              memory: "512Mi"
-          env:
-            - name: MYSQL_SERVICE_HOST
-              value: "mysql"
-            - name: MYSQL_USER
-              valueFrom:
-                secretKeyRef:
-                  name: mysql-secret
-                  key: username
-            - name: MYSQL_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: mysql-secret
-                  key: password
-            - name: MYSQL_DATABASE
-              value: pfc-bbdd
-            - name: NODE_ENV
-              value: "production"
+      enableServiceLinks: false
+      initContainers:
+        - name: preparar-volumenes
+          image: pfc-nodejs:local
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 0
+          command: ["sh", "-ec", "mkdir -p /app/uploads/publicaciones /app/uploads/portadas && chown 1000:1000 /app/uploads /app/uploads/publicaciones /app/uploads/portadas /app/followers"]
           volumeMounts:
             - name: uploads-volume
               mountPath: /app/uploads
               subPath: uploads
-            - name: publicaciones-volume
-              mountPath: /app/public/uploads/publicaciones
-              subPath: publicaciones
+            - name: followers-volume
+              mountPath: /app/followers
+      containers:
+        - name: nodejs-app
+          image: pfc-nodejs:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          env:
+            - name: MYSQL_HOST
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: MYSQL_HOST}
+            - name: MYSQL_PORT
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: MYSQL_PORT}
+            - name: MYSQL_DATABASE
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: MYSQL_DATABASE}
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: MYSQL_USER}
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: MYSQL_PASSWORD}
+            - name: APP_CORS_ORIGINS
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: APP_CORS_ORIGINS, optional: true}
+            - name: NODE_ENV
+              value: production
+            - name: PUBLIC_NODE_BASE
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: PUBLIC_NODE_BASE, optional: true}
+          volumeMounts:
+            - name: uploads-volume
+              mountPath: /app/uploads
+              subPath: uploads
+            - name: followers-volume
+              mountPath: /app/followers
+          readinessProbe:
+            httpGet:
+              path: /node/health
+              port: 3000
+            periodSeconds: 5
       volumes:
         - name: uploads-volume
           persistentVolumeClaim:
             claimName: uploads-pvc
-        - name: publicaciones-volume
+        - name: followers-volume
           persistentVolumeClaim:
-            claimName: publicaciones-pvc
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: nodejs-service
-  labels:
-    app: nodejs-app
-spec:
-  selector:
-    app: nodejs-app
-  ports:
-    - port: 3000
-      targetPort: 3000
-  type: ClusterIP
+            claimName: followers-pvc

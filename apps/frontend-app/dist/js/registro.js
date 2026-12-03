@@ -170,16 +170,17 @@ registrar.addEventListener('click', async function () {
 
             validador = false;
 
-        } else {
+        } else if (resultado === true) {
             
             setTimeout(() => {
                 window.location.href = "./login";
             }, 2000);
             
-            console.log(nombre, email, password, repassword);
             registrado.style.display = "flex";
+        } else {
+            errEmail.textContent = 'No se pudo completar el registro. Inténtalo de nuevo.';
+            errEmail.classList.add('estilo');
         }
-        console.log(nombre, email, password, repassword);
 
 
 
@@ -188,16 +189,16 @@ registrar.addEventListener('click', async function () {
 
 async function createUser(userData) {
     try {
-        const response = await fetch('/api/registro', {
+        const response = await fetch(appUrls.spring('registro'), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify(userData)
         });
+        if (!response.ok) return null;
 
         const data = await response.json();
-        console.log('User created successfully:', data);
         const resultadoEmail = data.email;
         console.log(resultado);
         if (resultadoEmail == "Email ya existente") {

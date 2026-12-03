@@ -2,8 +2,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: frontend
-  labels:
-    app: frontend
 spec:
   replicas: 1
   selector:
@@ -16,26 +14,28 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: calvinhub/pfc-k8s-frontend:latest
-          imagePullPolicy: Always
+          image: pfc-frontend:local
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80
-          resources:
-            requests:
-              cpu: "100m"
-              memory: "128Mi"
-            limits:
-              cpu: "500m"
-              memory: "256Mi"
-          livenessProbe:
-            httpGet:
-              path: /
-              port: 80
-            initialDelaySeconds: 5
-            periodSeconds: 10
+          env:
+            - name: SPRING_UPSTREAM
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: SPRING_UPSTREAM, optional: true}
+            - name: NODE_UPSTREAM
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: NODE_UPSTREAM, optional: true}
+            - name: PUBLIC_SPRING_BASE
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: PUBLIC_SPRING_BASE, optional: true}
+            - name: PUBLIC_NODE_BASE
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: PUBLIC_NODE_BASE, optional: true}
+            - name: PUBLIC_ICONS_CSS_URL
+              valueFrom:
+                secretKeyRef: {name: pfc-env, key: PUBLIC_ICONS_CSS_URL, optional: true}
           readinessProbe:
             httpGet:
-              path: /
+              path: /config.js
               port: 80
-            initialDelaySeconds: 5
-            periodSeconds: 10
+            periodSeconds: 5
